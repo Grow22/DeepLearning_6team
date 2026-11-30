@@ -79,29 +79,67 @@ def test_load_items_refuses_missing_predictions(tmp_path):
         br.load_items(d, fact, image, image_threshold=0.5)
 
 
-def fake_summary(final_acc=0.78, text_fpr=0.09):
-    """claims_of가 보는 값만 채운 결과 묶음."""
-    m = lambda **kw: {"Accuracy": 0.7, "Balanced Accuracy": 0.7, "Macro F1": 0.7, "FPR": 0.5, "Recall": 0.9,  # noqa: E731
-                      "Specificity": 0.45, **kw}
-    ours = {"final": m(Accuracy=final_acc), "always_false": m(Accuracy=0.75, **{"Balanced Accuracy": 0.5, "Macro F1": 0.43}),
-            "text": m(Accuracy=0.84, FPR=text_fpr, Recall=0.76, Specificity=0.91), "image": m(Accuracy=0.67, FPR=0.43),
-            "image_original": m(Accuracy=0.70)}
-    splits = {s: {"image": m(Accuracy=0.97 if s.startswith("test1") else 0.5), "text": m()} for s in br.TEST_SPLITS}
-    for s in ("test4_bbc_sdxl", "test5_cnn_sdxl"):
-        splits[s]["image"] = m(Accuracy=0.68, Recall=0.9, Specificity=0.45)
-    orig = {s: {"image": m(Accuracy={"test2_bbc_dalle": 0.6, "test4_bbc_sdxl": 0.8}.get(s, 0.5))} for s in br.TEST_SPLITS}
-    cases = {("TRUE", "REAL"): 0.5, ("TRUE", "FAKE"): 0.8, ("FALSE", "REAL"): 0.88, ("FALSE", "FAKE"): 0.95}
-    shares = {"final_fp_image": 0.9, "text_missed_insufficient": 0.67, "auc_norm": 0.74, "auc_orig": 0.76}
-    qwen = {"final": {k: m(Accuracy=0.74, **{"Balanced Accuracy": 0.59 if k == "A" else 0.55, "Macro F1": 0.59, "FPR": 0.58,
-                                             "Recall": 0.96 if k == "D" else 0.85}) for k in br.QWEN_MODELS},
-            "text": {"Qwen": m(Accuracy=0.65)}, "image": {"Hybrid": m(Accuracy=0.64)}}
-    return ours, splits, orig, cases, shares, qwen
+def fake_summary():
+    """claims_of와 표가 보는 값만 채운 결과 묶음 (ours, splits, shares, qwen)."""
+    m = lambda **kw: {"Accuracy": 0.7, "Balanced Accuracy": 0.7, "Macro F1": 0.7, "FPR": 0.5, "Recall": 0.9, **kw}  # noqa: E731
+    ours = {"final": m(Accuracy=0.78), "always_false": m(Accuracy=0.75, **{"Balanced Accuracy": 0.5, "Macro F1": 0.43}),
+            "text": m(Accuracy=0.84), "image": m(Accuracy=0.67)}
+    splits = {s: {"image": m(Accuracy=0.97 if s.startswith("test1") else 0.5)} for s in br.TEST_SPLITS}
+    shares = {"final_fp_image": 0.9}
+    qwen = {"final": {k: m(Accuracy=0.74, **{"Balanced Accuracy": 0.59, "Macro F1": 0.59, "FPR": 0.58}) for k in br.QWEN_MODELS},
+            "text": {"Qwen": m(Accuracy=0.65), "Text RAG": m(Accuracy=0.57), "Selective": m(Accuracy=0.65)},
+            "image": {"Qwen": m(Accuracy=0.54), "Hybrid": m(Accuracy=0.64)}}
+    return ours, splits, shares, qwen
 
 
-def test_claims_hold_for_consistent_results_and_flag_the_broken_one():
+def test_claims_hold_for_consistent_results():
     assert [c for c, ok in br.claims_of(*fake_summary()) if not ok] == []
-    broken = [c for c, ok in br.claims_of(*fake_summary(final_acc=0.70, text_fpr=0.6)) if not ok]
-    assert any("Always FALSE" in c for c in broken) and any("텍스트 FPR" in c for c in broken)
+
+
+@pytest.mark.parametrize("break_it, flagged", [
+    (lambda o, s, sh, q: o["final"].update(Accuracy=0.745), "Always FALSE"),        # Qwen(0.74)보다는 높고 기준선(0.75)보다 낮음
+    (lambda o, s, sh, q: s["test4_bbc_sdxl"]["image"].update(Accuracy=0.99), "test1"),
+    (lambda o, s, sh, q: s["test3_cnn_dalle"]["image"].update(Accuracy=0.65), "DALL-E 3"),
+    (lambda o, s, sh, q: sh.update(final_fp_image=0.4), "이미지 오탐"),
+    (lambda o, s, sh, q: q["final"]["C"].update(FPR=0.40), "Qwen A–E"),
+    (lambda o, s, sh, q: q["text"]["Selective"].update(Accuracy=0.90), "텍스트 Accuracy"),
+    (lambda o, s, sh, q: o["image"].update(Accuracy=0.90), "텍스트 Accuracy"),     # 이미지 차이가 텍스트 차이보다 커짐
+])
+def test_each_claim_catches_its_own_mistake(break_it, flagged):
+    parts = fake_summary()
+    break_it(*parts)
+    broken = [c for c, ok in br.claims_of(*parts) if not ok]
+    assert len(broken) == 1 and flagged in broken[0]
+
+
+def row_names(table: str) -> list[str]:
+    return [line.split("|")[1].strip() for line in table.splitlines()[2:]]
+
+
+def test_final_table_lists_ours_then_qwen_models_then_baseline():
+    ours, _, _, qwen = fake_summary()
+    table = br.final_table(ours, qwen)
+    assert table.splitlines()[0] == "| 모델 | Accuracy | Balanced Acc. | Macro F1 | Recall (허위 탐지율) | FPR (정상 오탐률) |"
+    assert row_names(table) == ["**우리: UnivFD + Claude**", "Qwen A", "Qwen B", "Qwen C", "Qwen D", "Qwen E", "Always FALSE"]
+    assert table.splitlines()[2].split("|")[2].strip() == "78.00%"
+    assert row_names(br.final_table(ours, None)) == ["**우리: UnivFD + Claude**", "Always FALSE"]
+
+
+def test_detector_table_puts_our_row_first_in_each_group():
+    ours, _, _, qwen = fake_summary()
+    table = br.detector_table(ours, qwen)
+    assert table.splitlines()[0] == "| 판별기 | Accuracy | Recall (허위 탐지율) | FPR (정상 오탐률) |"
+    assert row_names(table) == ["**텍스트: Claude Haiku + 웹 검색 (우리)**", "텍스트: Qwen (팀원)", "텍스트: Text RAG (팀원)",
+                                "텍스트: Selective Text RAG (팀원)", "**이미지: UnivFD (우리)**", "이미지: Qwen (팀원)",
+                                "이미지: Image RAG + GenD (팀원)"]
+    assert row_names(br.detector_table(ours, None)) == ["**텍스트: Claude Haiku + 웹 검색 (우리)**", "**이미지: UnivFD (우리)**"]
+
+
+def test_plot_all_draws_only_the_split_figure(tmp_path):
+    d, fact, image = make_inputs(tmp_path)
+    items = br.load_items(d, fact, image, image_threshold=0.5)
+    assert br.plot_all(tmp_path / "figures", items) == ["split_accuracy.png"]
+    assert [p.name for p in (tmp_path / "figures").iterdir()] == ["split_accuracy.png"]
 
 
 def test_render_fills_every_placeholder_and_refuses_unknown_ones():

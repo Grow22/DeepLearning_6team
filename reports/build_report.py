@@ -11,12 +11,11 @@
     - 글: Claude Haiku 5.5 + 웹 검색 (results/장성준/factcheck.py, 거짓일 확률 0.5 이상이면 FALSE)
 
 실행 (저장소 맨 위 폴더에서, univfd_normalized.py를 먼저 실행한 뒤):
-    python reports/build_report.py
-    python reports/build_report.py --qwen data/qwen/final_predictions.csv   # 팀원 Qwen 결과와 비교 표·그림 추가
+    python reports/build_report.py --qwen data/qwen/final_predictions.csv   # README는 팀원 Qwen 비교가 있어야 채워진다
 결과:
-    reports/data/*.csv     문항별 예측, 지표, 조합별·분할별 표 (글·사진 원문은 넣지 않음)
-    reports/figures/*.png  그림
-    README.md              보고서 (reports/README_template.md의 <<이름>> 자리에 숫자·표를 채운다)
+    reports/data/*.csv              문항별 예측, 지표, 조합별·분할별 표 (글·사진 원문은 넣지 않음)
+    reports/figures/split_accuracy.png  분할별 정확도 그림
+    README.md                       보고서 (reports/README_template.md의 <<이름>> 자리에 숫자·표를 채운다)
 """
 from __future__ import annotations
 
@@ -25,7 +24,6 @@ import csv
 import json
 import re
 import sys
-from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -45,9 +43,9 @@ ITEM_FIELDS = ["item_id", "split", "text_id", "image_id", "text_truth", "image_t
                "text_prediction", "image_score", "image_prediction", "final_prediction"]
 QWEN_MODELS = {"A": "A_Baseline", "B": "B_Image_RAG_GenD", "C": "C_Text_RAG", "D": "D_Full_Hybrid", "E": "E_Selective_Hybrid"}
 TEXT_THRESHOLD = 0.5
-# 그림 색 (dataviz 기본 범주 순서: 파랑, 주황, 청록, 보라 …, 기준선은 회색)
+# 그림 색 (dataviz 기본 범주 순서: 파랑, 주황, 청록 …)
 COLORS = ["#257de0", "#f47230", "#00b894", "#7b61ff", "#e0457b"]
-GRAY, INK, INK2, GRID, AXIS = "#9aa0a6", "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+INK2, GRID, AXIS = "#666666", "#e7e7e7", "#c2c2c2"
 KOREAN_FONTS = ["Noto Sans CJK KR", "Malgun Gothic", "AppleGothic", "NanumGothic"]
 
 
@@ -116,11 +114,6 @@ def metrics_of(items, target: str, pred_key: str | None = None) -> dict:
     return binary_metrics([r[f"{target}_truth"] == pos for r in items], [r[key] == pos for r in items])
 
 
-def auc(items, score_key: str, truth_key: str, pos: str) -> float:
-    from sklearn.metrics import roc_auc_score
-    return float(roc_auc_score([r[truth_key] == pos for r in items], [float(r[score_key]) for r in items]))
-
-
 def render(template: str, values: dict) -> str:
     """<<이름>> 자리를 values로 채운다. 없는 이름이 있으면 KeyError."""
     return re.sub(r"<<([a-z0-9_]+)>>", lambda m: str(values[m.group(1)]), template)
@@ -144,18 +137,35 @@ def md_table(header: list[str], rows: list[list], align: str | None = None) -> s
     return "\n".join(lines)
 
 
-PERF_COLS = ["Accuracy", "Precision", "Recall", "F1", "Macro F1", "Balanced Accuracy", "FPR"]
+# (머리글, 지표 이름). 허위 = 텍스트 FALSE·이미지 FAKE (Positive)
+FINAL_COLS = [("Accuracy", "Accuracy"), ("Balanced Acc.", "Balanced Accuracy"), ("Macro F1", "Macro F1"),
+              ("Recall (허위 탐지율)", "Recall"), ("FPR (정상 오탐률)", "FPR")]
+DETECTOR_COLS = [("Accuracy", "Accuracy"), ("Recall (허위 탐지율)", "Recall"), ("FPR (정상 오탐률)", "FPR")]
+QWEN_TEXT = [("Qwen", "Qwen"), ("Text RAG", "Text RAG"), ("Selective Text RAG", "Selective")]
+QWEN_IMAGE = [("Qwen", "Qwen"), ("Image RAG + GenD", "Hybrid")]
 
 
-def perf_table(named: list[tuple[str, dict]]) -> str:
-    return md_table(["모델", "Accuracy", "Precision", "Recall", "F1", "Macro F1", "Balanced Acc.", "FPR"],
-                    [[name, *(pct(m[c]) for c in PERF_COLS)] for name, m in named])
+def metric_table(first: str, cols: list[tuple[str, str]], rows: list[tuple[str, dict]]) -> str:
+    return md_table([first, *(h for h, _ in cols)], [[name, *(pct(m[k]) for _, k in cols)] for name, m in rows])
 
 
-def confusion_table(named: list[tuple[str, dict]]) -> str:
-    return md_table(["구분", "TP", "TN", "FP", "FN", "Specificity", "FNR"],
-                    [[name, num(m["TP"]), num(m["TN"]), num(m["FP"]), num(m["FN"]), pct(m["Specificity"]), pct(m["FNR"])]
-                     for name, m in named])
+def final_table(ours: dict, qwen: dict | None) -> str:
+    """최종 판별: 우리 → 팀원 Qwen A–E → Always FALSE 기준선."""
+    rows = [("**우리: UnivFD + Claude**", ours["final"])]
+    if qwen:
+        rows += [(f"Qwen {k}", qwen["final"][k]) for k in QWEN_MODELS]
+    return metric_table("모델", FINAL_COLS, rows + [("Always FALSE", ours["always_false"])])
+
+
+def detector_table(ours: dict, qwen: dict | None) -> str:
+    """판별기별: 텍스트(우리 → 팀원), 이미지(우리 → 팀원)."""
+    rows = [("**텍스트: Claude Haiku + 웹 검색 (우리)**", ours["text"])]
+    if qwen:
+        rows += [(f"텍스트: {name} (팀원)", qwen["text"][key]) for name, key in QWEN_TEXT]
+    rows.append(("**이미지: UnivFD (우리)**", ours["image"]))
+    if qwen:
+        rows += [(f"이미지: {name} (팀원)", qwen["image"][key]) for name, key in QWEN_IMAGE]
+    return metric_table("판별기", DETECTOR_COLS, rows)
 
 
 # ---------------------------------------------------------------------------
@@ -202,116 +212,27 @@ def top_legend(ax, ncol: int):
     ax.legend(frameon=False, ncol=ncol, loc="lower left", bbox_to_anchor=(0, 1.01), fontsize=9, borderaxespad=0)
 
 
-def save(fig, path: Path, title: str, subtitle: str = ""):
-    height = fig.get_figheight()
-    fig.text(0.01, 1 - 0.22 / height, title, fontsize=12.5, color=INK, ha="left", va="center")
-    if subtitle:
-        fig.text(0.01, 1 - 0.47 / height, subtitle, fontsize=9.5, color=INK2, ha="left", va="center")
-    fig.tight_layout(rect=(0, 0, 1, 1 - (0.75 if subtitle else 0.5) / height))
-    fig.savefig(path, dpi=160, facecolor="white")
+def save(fig, path: Path):
+    """제목 없이 저장한다 (README 소제목이 제목 역할). 위에 둔 범례가 잘리지 않게 bbox_inches="tight"."""
+    fig.tight_layout()
+    fig.savefig(path, dpi=160, facecolor="white", bbox_inches="tight", pad_inches=0.15)
 
 
-def plot_all(fig_dir: Path, ours: dict, items: list[dict], orig_items: list[dict], qwen: dict | None) -> list[str]:
+def plot_all(fig_dir: Path, items: list[dict]) -> list[str]:
+    """README에 넣는 그림: 테스트 분할별 이미지·텍스트·최종 정확도."""
     plt = setup_plot()
     fig_dir.mkdir(parents=True, exist_ok=True)
-    made = []
-
-    # 01 최종 판별 성능
-    cols = ["Accuracy", "Balanced Accuracy", "Macro F1", "FPR"]
-    series = [("우리 (UnivFD + Claude)", [ours["final"][c] * 100 for c in cols], COLORS[0])]
-    if qwen:
-        series += [(f"Qwen {k}", [qwen["final"][k][c] * 100 for c in cols], COLORS[i + 1])
-                   for i, k in enumerate(["A", "D", "E"])]
-    series.append(("Always FALSE", [ours["always_false"][c] * 100 for c in cols], GRAY))
-    fig, ax = plt.subplots(figsize=(10, 4.6))
-    grouped_bars(ax, ["Accuracy", "Balanced Accuracy", "Macro F1", "FPR (낮을수록 좋음)"], series)
-    style_axis(ax, 108)
-    top_legend(ax, len(series))
-    save(fig, fig_dir / "02_final_performance.png", "그림 02. 최종 판별 성능 (통합 Test 5,000문항)",
-         "Qwen A·D·E는 팀원 qwen-mirage-experiment 브랜치의 예측으로 같은 지표를 다시 계산" if qwen else "")
-    plt.close(fig)
-    made.append("02_final_performance.png")
-
-    # 02 글·사진 판별기 성능
-    cols = ["Accuracy", "Precision", "Recall", "F1", "Macro F1"]
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharey=True)
-    for ax, target, title, qkeys in ((axes[0], "text", "텍스트 판별 (FALSE = Positive)", [("Qwen 텍스트", "Qwen")]),
-                                     (axes[1], "image", "이미지 판별 (FAKE = Positive)", [("Qwen 이미지", "Qwen"),
-                                                                                       ("Image RAG + GenD", "Hybrid")])):
-        name = "Claude Haiku + 웹 검색" if target == "text" else "UnivFD (정규화 이미지)"
-        series = [(name, [ours[target][c] * 100 for c in cols], COLORS[0])]
-        if qwen:
-            series += [(label, [qwen[target][key][c] * 100 for c in cols], COLORS[i + 1])
-                       for i, (label, key) in enumerate(qkeys)]
-        grouped_bars(ax, cols, series)
-        style_axis(ax, 108)
-        ax.set_title(title, loc="left", fontsize=11, color=INK, pad=30)
-        top_legend(ax, len(series))
-    save(fig, fig_dir / "01_detector_performance.png", "그림 01. 텍스트·이미지 판별기 성능 (통합 Test 5,000문항)")
-    plt.close(fig)
-    made.append("01_detector_performance.png")
-
-    # 03 혼동행렬
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.9))
-    for ax, (target, title, neg, pos) in zip(axes, [("image", "이미지", "REAL", "FAKE"), ("text", "텍스트", "TRUE", "FALSE"),
-                                                    ("final", "최종", "TRUE", "FALSE")]):
-        m = ours[target]
-        grid = np.array([[m["TN"], m["FP"]], [m["FN"], m["TP"]]])
-        ax.imshow(grid, cmap="Blues", vmin=0, vmax=grid.max() * 1.15)
-        for (i, j), v in np.ndenumerate(grid):
-            ax.text(j, i, f"{v:,}", ha="center", va="center", fontsize=11,
-                    color="white" if v > grid.max() * 0.6 else INK)
-        ax.set_xticks([0, 1], [f"예측 {neg}", f"예측 {pos}"])
-        ax.set_yticks([0, 1], [f"실제 {neg}", f"실제 {pos}"])
-        ax.set_title(f"{title} (정확도 {m['Accuracy'] * 100:.1f}%)", loc="left", fontsize=11, color=INK)
-        ax.tick_params(length=0)
-        for side in ax.spines.values():
-            side.set_visible(False)
-    save(fig, fig_dir / "03_confusion_matrices.png", "그림 03. 혼동행렬 — 행은 실제, 열은 예측")
-    plt.close(fig)
-    made.append("03_confusion_matrices.png")
-
-    # 04 조합별 최종 정확도
-    labels = [f"텍스트 {t}\n이미지 {i}" for t, i in CASES]
-    series = [("우리", [case_accuracy(items, "final_prediction")[c] * 100 for c in CASES], COLORS[0])]
-    if qwen:
-        series += [(f"Qwen {k}", [qwen["case"][k][c] * 100 for c in CASES], COLORS[i + 1])
-                   for i, k in enumerate(["A", "D", "E"])]
-    fig, ax = plt.subplots(figsize=(10, 4.4))
-    grouped_bars(ax, labels, series)
-    style_axis(ax, 108)
-    top_legend(ax, len(series))
-    save(fig, fig_dir / "04_case_accuracy.png", "그림 04. 정답 조합별 최종 정확도 (조합마다 1,250문항)")
-    plt.close(fig)
-    made.append("04_case_accuracy.png")
-
-    # 05 분할별 정확도
-    split_rows = split_metrics(items)
-    fig, ax = plt.subplots(figsize=(10, 4.4))
-    series = [("이미지", [split_rows[s]["image"]["Accuracy"] * 100 for s in TEST_SPLITS], COLORS[0]),
-              ("텍스트", [split_rows[s]["text"]["Accuracy"] * 100 for s in TEST_SPLITS], COLORS[1]),
-              ("최종", [split_rows[s]["final"]["Accuracy"] * 100 for s in TEST_SPLITS], COLORS[2])]
+    splits = split_metrics(items)
+    series = [(name, [splits[s][target]["Accuracy"] * 100 for s in TEST_SPLITS], color)
+              for name, target, color in (("이미지", "image", COLORS[0]), ("텍스트", "text", COLORS[1]),
+                                          ("최종", "final", COLORS[2]))]
+    fig, ax = plt.subplots(figsize=(10, 4.2))
     grouped_bars(ax, [f"{s.split('_')[0]}\n{SPLIT_NAMES[s]}" for s in TEST_SPLITS], series)
     style_axis(ax, 108)
-    top_legend(ax, 3)
-    save(fig, fig_dir / "05_split_accuracy.png", "그림 05. 테스트 분할별 정확도 (분할마다 1,000문항)")
+    top_legend(ax, len(series))
+    save(fig, fig_dir / "split_accuracy.png")
     plt.close(fig)
-    made.append("05_split_accuracy.png")
-
-    # 06 원본 사진 vs 정규화 사진
-    fig, ax = plt.subplots(figsize=(10, 4.4))
-    orig_split, norm_split = split_metrics(orig_items), split_rows
-    keys = [*TEST_SPLITS, "전체"]
-    orig_vals = [orig_split[s]["image"]["Accuracy"] * 100 for s in TEST_SPLITS] + [metrics_of(orig_items, "image")["Accuracy"] * 100]
-    norm_vals = [norm_split[s]["image"]["Accuracy"] * 100 for s in TEST_SPLITS] + [ours["image"]["Accuracy"] * 100]
-    grouped_bars(ax, [k.split("_")[0] for k in keys], [("원본 이미지 (학습·시험 모두 원본, 기준 0.5)", orig_vals, AXIS),
-                                                     ("정규화 이미지 (이 보고서)", norm_vals, COLORS[0])])
-    style_axis(ax, 108)
-    top_legend(ax, 2)
-    save(fig, fig_dir / "06_image_original_vs_normalized.png", "그림 06. 이미지 판별 정확도 — 원본 이미지와 정규화 이미지")
-    plt.close(fig)
-    made.append("06_image_original_vs_normalized.png")
-    return made
+    return ["split_accuracy.png"]
 
 
 # ---------------------------------------------------------------------------
@@ -344,57 +265,35 @@ def qwen_summary(path: Path, items: list[dict]) -> dict:
                                         [r["text_selective_prediction"] == "FALSE" for r in rows])}
     image = {"Qwen": binary_metrics([r["image_truth"] == "FAKE" for r in rows], [r["baseline_image"] == "FAKE" for r in rows]),
              "Hybrid": binary_metrics([r["image_truth"] == "FAKE" for r in rows], [r["hybrid_image"] == "FAKE" for r in rows])}
-    case = {k: case_accuracy([{**r, "final_prediction": r[col]} for r in rows], "final_prediction")
-            for k, col in QWEN_MODELS.items()}
-    return {"final": final, "text": text, "image": image, "case": case}
+    return {"final": final, "text": text, "image": image}
 
 
-def shares_of(items: list[dict], orig_items: list[dict]) -> dict:
-    """문장에 쓰는 비율: 최종 오탐 중 이미지가 FAKE였던 비율, 놓친 거짓 텍스트 중 INSUFFICIENT 비율, AUC."""
+def shares_of(items: list[dict]) -> dict:
+    """최종 오탐(정상 문항을 FALSE로 판정) 중 이미지를 FAKE로 판정한 문항의 비율."""
     false_alarms = [r for r in items if r["final_truth"] == "TRUE" and r["final_prediction"] == "FALSE"]
-    missed = [r for r in items if r["text_truth"] == "FALSE" and r["text_prediction"] == "TRUE"]
-    return {"final_fp_image": sum(r["image_prediction"] == "FAKE" for r in false_alarms) / max(len(false_alarms), 1),
-            "final_fp_text": sum(r["text_prediction"] == "FALSE" for r in false_alarms) / max(len(false_alarms), 1),
-            "text_missed_insufficient": sum(r["text_verdict"] == "INSUFFICIENT" for r in missed) / max(len(missed), 1),
-            "auc_norm": auc(items, "image_score", "image_truth", "FAKE"),
-            "auc_orig": auc(orig_items, "image_score", "image_truth", "FAKE")}
+    return {"final_fp_image": sum(r["image_prediction"] == "FAKE" for r in false_alarms) / max(len(false_alarms), 1)}
 
 
-def claims_of(ours, splits, orig, cases, shares, qwen) -> list[tuple[str, bool]]:
-    """README 문장이 말하는 방향이 실제 결과와 맞는지 확인한다. 하나라도 틀리면 보고서를 만들지 않는다."""
+def claims_of(ours, splits, shares, qwen) -> list[tuple[str, bool]]:
+    """README '핵심 결과' 문장이 말하는 방향이 실제 결과와 맞는지 확인한다. 하나라도 틀리면 보고서를 만들지 않는다."""
     f, af = ours["final"], ours["always_false"]
-    dalle, sdxl = ("test2_bbc_dalle", "test3_cnn_dalle"), ("test4_bbc_sdxl", "test5_cnn_sdxl")
-    drops = sorted(TEST_SPLITS, key=lambda s: orig[s]["image"]["Accuracy"] - splits[s]["image"]["Accuracy"], reverse=True)
+    image_acc = {s: splits[s]["image"]["Accuracy"] for s in TEST_SPLITS}
     claims = [
         ("최종 Accuracy·Balanced Accuracy·Macro F1이 Always FALSE보다 높다",
          all(f[k] > af[k] for k in ("Accuracy", "Balanced Accuracy", "Macro F1"))),
-        ("이미지 판별은 test1에서 가장 높다",
-         all(splits["test1_nyt_mj"]["image"]["Accuracy"] >= splits[s]["image"]["Accuracy"] for s in TEST_SPLITS)),
-        ("DALL-E 3 분할의 이미지 Accuracy는 60% 미만이다", all(splits[s]["image"]["Accuracy"] < 0.6 for s in dalle)),
-        ("SDXL 분할은 AI 이미지의 85% 넘게 탐지하지만 실제 이미지의 절반 이상을 AI로 판정한다",
-         all(splits[s]["image"]["Recall"] > 0.85 and splits[s]["image"]["Specificity"] < 0.5 for s in sdxl)),
-        ("텍스트 FPR이 이미지 FPR보다 낮다", ours["text"]["FPR"] < ours["image"]["FPR"]),
-        ("거짓 텍스트 탐지율(Recall)이 정상 텍스트 정분류율(Specificity)보다 낮다",
-         ours["text"]["Recall"] < ours["text"]["Specificity"]),
-        ("최종 오탐의 대부분은 이미지 판정에서 나온다", shares["final_fp_image"] > 0.5),
-        ("놓친 거짓 텍스트의 대부분은 INSUFFICIENT 판정이다", shares["text_missed_insufficient"] > 0.5),
-        ("정상 조합(TRUE/REAL)이 가장 낮고, 둘 다 허위인 조합(FALSE/FAKE)이 가장 높다",
-         min(cases, key=cases.get) == ("TRUE", "REAL") and max(cases, key=cases.get) == ("FALSE", "FAKE")),
-        ("정규화 이미지가 원본보다 Accuracy와 AUC가 낮다",
-         ours["image"]["Accuracy"] < ours["image_original"]["Accuracy"] and shares["auc_norm"] < shares["auc_orig"]),
-        ("원본 대비 하락은 BBC 분할(test2, test4)에서 가장 크다", set(drops[:2]) == {"test2_bbc_dalle", "test4_bbc_sdxl"}),
+        ("이미지 판별은 학습한 생성 모델의 분할(test1)에서 가장 높다", image_acc["test1_nyt_mj"] == max(image_acc.values())),
+        ("DALL-E 3 분할(test2·3)의 이미지 Accuracy는 60% 미만(무작위 수준)이다",
+         all(image_acc[s] < 0.6 for s in ("test2_bbc_dalle", "test3_cnn_dalle"))),
+        ("최종 오탐의 절반 넘게 이미지 오탐이 들어 있다", shares["final_fp_image"] > 0.5),
     ]
     if qwen:
-        q = qwen["final"].values()
+        gap = {t: ours[t]["Accuracy"] - max(m["Accuracy"] for m in qwen[t].values()) for t in ("text", "image")}
         claims += [
             ("최종 Accuracy·Balanced Accuracy·Macro F1이 Qwen A–E보다 모두 높고 FPR은 가장 낮다",
-             all(f[k] > m[k] for m in q for k in ("Accuracy", "Balanced Accuracy", "Macro F1")) and all(f["FPR"] < m["FPR"] for m in q)),
-            ("Qwen 실험에서 Balanced Accuracy가 가장 높은 모델은 A다",
-             max(qwen["final"], key=lambda k: qwen["final"][k]["Balanced Accuracy"]) == "A"),
-            ("Qwen D의 최종 Recall은 우리보다 높다", qwen["final"]["D"]["Recall"] > f["Recall"]),
-            ("텍스트·이미지 Accuracy가 Qwen 텍스트, Image RAG + GenD보다 높다",
-             ours["text"]["Accuracy"] > qwen["text"]["Qwen"]["Accuracy"]
-             and ours["image"]["Accuracy"] > qwen["image"]["Hybrid"]["Accuracy"]),
+             all(f[k] > m[k] for m in qwen["final"].values() for k in ("Accuracy", "Balanced Accuracy", "Macro F1"))
+             and all(f["FPR"] < m["FPR"] for m in qwen["final"].values())),
+            ("텍스트 Accuracy가 Qwen 실험의 모든 텍스트 판별기보다 높고, 그 차이가 이미지 판별 차이보다 크다",
+             gap["text"] > 0 and gap["text"] > gap["image"]),
         ]
     return claims
 
@@ -423,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     qwen = qwen_summary(Path(args.qwen), items) if args.qwen else None
     ours = {target: metrics_of(items, target) for target in ("image", "text", "final")}
     ours["always_false"] = binary_metrics([r["final_truth"] == "FALSE" for r in items], [True] * len(items))
-    ours["image_original"] = metrics_of(orig_items, "image")
+    ours["image_original"] = metrics_of(orig_items, "image")  # metrics.csv 참고용 (원본 이미지)
     splits = split_metrics(items)
     cases = case_accuracy(items, "final_prediction")
 
@@ -456,12 +355,13 @@ def main(argv: list[str] | None = None) -> int:
         for t, i in CASES:
             sel = [r for r in items if (r["text_truth"], r["image_truth"]) == (t, i)]
             writer.writerow([t, i, len(sel), sum(r["final_prediction"] == r["final_truth"] for r in sel), round(cases[(t, i)], 6)])
-    figures = plot_all(reports / "figures", ours, items, orig_items, qwen)
+    figures = plot_all(reports / "figures", items)
 
-    failed = [c for c, ok in claims_of(ours, splits, split_metrics(orig_items), cases, shares_of(items, orig_items), qwen) if not ok]
+    shares = shares_of(items)
+    failed = [c for c, ok in claims_of(ours, splits, shares, qwen) if not ok]
     if failed:
         raise SystemExit("보고서 문장이 결과와 맞지 않아요. reports/README_template.md를 고쳐 주세요:\n  - " + "\n  - ".join(failed))
-    values = report_values(head, items, orig_items, ours, splits, cases, qwen)
+    values = report_values(head, ours, splits, shares, qwen)
     template = Path(args.template).read_text(encoding="utf-8")
     try:
         readme = render(template, values)
@@ -473,95 +373,19 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _unique_text_accuracy(items: list[dict]) -> float:
-    """고유 텍스트 기준 정확도 (같은 텍스트가 여러 문항에 나와도 한 번만 센다)."""
-    seen = {}
-    for r in items:
-        seen[r["text_id"]] = r["text_prediction"] == r["text_truth"]
-    return sum(seen.values()) / len(seen)
-
-
-def report_values(head, items, orig_items, ours, splits, cases, qwen) -> dict:
+def report_values(head, ours, splits, shares, qwen) -> dict:
     """README 틀에 들어갈 숫자와 표."""
-    verdicts = Counter((r["text_truth"], r["text_verdict"]) for r in items)
-    v = {
-        "threshold": f"{head['threshold']:.2f}", "c_value": head["C"], "val_auc": f"{head['val_auc']:.4f}",
-        "val_acc_t": pct(head["val_acc_at_threshold"]), "val_acc_05": pct(head["val_acc_at_0.5"]),
-        "n_train": num(head["train"]), "n_val": num(head["validation"]), "n_test_images": num(head["test"]),
-        "img_auc": f"{auc(items, 'image_score', 'image_truth', 'FAKE'):.4f}",
-        "img_auc_orig": f"{auc(orig_items, 'image_score', 'image_truth', 'FAKE'):.4f}",
-        "text_auc": f"{auc(items, 'text_p_false', 'text_truth', 'FALSE'):.4f}",
-        "table_image": perf_table([("UnivFD (정규화 이미지)", ours["image"])]),
-        "table_text": perf_table([("Claude Haiku 5.5 + 웹 검색", ours["text"])]),
-        "table_final": perf_table([("UnivFD + Claude (AND)", ours["final"]), ("Always FALSE", ours["always_false"])]),
-        "table_confusion": confusion_table([("이미지", ours["image"]), ("텍스트", ours["text"]), ("최종", ours["final"]),
-                                            ("Always FALSE", ours["always_false"])]),
-        "table_cases": md_table(["텍스트 / 이미지", "문항 수", "정답 수", "최종 Accuracy"],
-                                [[f"{t}/{i}", "1,250", num(round(cases[(t, i)] * 1250)), pct(cases[(t, i)])] for t, i in CASES]),
-        "table_splits": md_table(["분할", "출처 / 생성 모델", "이미지 Acc.", "텍스트 Acc.", "최종 Acc.", "최종 Balanced Acc.", "최종 FPR"],
-                                 [[s, SPLIT_NAMES[s], *(pct(splits[s][t]["Accuracy"]) for t in ("image", "text", "final")),
-                                   pct(splits[s]["final"]["Balanced Accuracy"]), pct(splits[s]["final"]["FPR"])]
-                                  for s in TEST_SPLITS], "---|---|" + "|".join(["---:"] * 5)),
-        "table_image_ref": md_table(["입력 이미지", "Accuracy", "AUC", "Recall (AI를 AI로)", "Specificity (실제를 실제로)"],
-                                    [["원본 (학습·시험 모두 원본, 기준 0.5)", pct(ours["image_original"]["Accuracy"]),
-                                      f"{auc(orig_items, 'image_score', 'image_truth', 'FAKE'):.4f}",
-                                      pct(ours["image_original"]["Recall"]), pct(ours["image_original"]["Specificity"])],
-                                     ["정규화 (이 보고서)", pct(ours["image"]["Accuracy"]),
-                                      f"{auc(items, 'image_score', 'image_truth', 'FAKE'):.4f}",
-                                      pct(ours["image"]["Recall"]), pct(ours["image"]["Specificity"])]]),
-        "table_verdicts": md_table(["텍스트 정답", "판정 TRUE", "판정 FALSE", "판정 INSUFFICIENT"],
-                                   [[t, *(num(verdicts[(t, k)]) for k in ("TRUE", "FALSE", "INSUFFICIENT"))]
-                                    for t in ("TRUE", "FALSE")]),
-    }
-    for target in ("image", "text", "final", "always_false", "image_original"):
-        for key in ("Accuracy", "Precision", "Recall", "F1", "Macro F1", "Balanced Accuracy", "FPR", "Specificity", "FNR"):
+    v = {"threshold": f"{head['threshold']:.2f}", "n_train": num(head["train"]),
+         "table_final": final_table(ours, qwen), "table_detectors": detector_table(ours, qwen),
+         "final_fp_image_share": pct(shares["final_fp_image"])}
+    for target in ("image", "text", "final", "always_false"):
+        for key in ("Accuracy", "Balanced Accuracy", "Macro F1", "Recall", "FPR"):
             v[f"{target}_{key.lower().replace(' ', '_')}"] = pct(ours[target][key])
-        for key in ("TP", "TN", "FP", "FN"):
-            v[f"{target}_{key.lower()}"] = num(ours[target][key])
-    for (t, i), acc in cases.items():
-        v[f"case_{t.lower()}_{i.lower()}"] = pct(acc)
     for s in TEST_SPLITS:
-        key = s.split("_")[0]
-        for target in ("image", "text", "final"):
-            v[f"{key}_{target}_acc"] = pct(splits[s][target]["Accuracy"])
-    insufficient = sum(r["text_verdict"] == "INSUFFICIENT" for r in items)
-    v["insufficient_rate"] = pct(insufficient / len(items))
-    v["text_unique_acc"] = pct(_unique_text_accuracy(items))
-    orig_splits = split_metrics(orig_items)
-    for s in TEST_SPLITS:
-        key = s.split("_")[0]
-        v[f"{key}_image_recall"] = pct(splits[s]["image"]["Recall"])
-        v[f"{key}_image_specificity"] = pct(splits[s]["image"]["Specificity"])
-        v[f"{key}_final_balanced"] = pct(splits[s]["final"]["Balanced Accuracy"])
-        v[f"{key}_final_fpr"] = pct(splits[s]["final"]["FPR"])
-        v[f"{key}_image_acc_orig"] = pct(orig_splits[s]["image"]["Accuracy"])
-    text_accs = [splits[s]["text"]["Accuracy"] for s in TEST_SPLITS]
-    v["text_split_min"], v["text_split_max"] = pct(min(text_accs)), pct(max(text_accs))
-    shares = shares_of(items, orig_items)
-    v["text_missed_insufficient_share"] = pct(shares["text_missed_insufficient"])
-    v["final_fp_image_share"] = pct(shares["final_fp_image"])
-    v["final_fp_text_share"] = pct(shares["final_fp_text"])
-    v["norm_drop"] = f"{(ours['image_original']['Accuracy'] - ours['image']['Accuracy']) * 100:.2f}%"
+        v[f"{s.split('_')[0]}_image_acc"] = pct(splits[s]["image"]["Accuracy"])
     if qwen:
-        v["image_gap_vs_hybrid"] = f"{(ours['image']['Accuracy'] - qwen['image']['Hybrid']['Accuracy']) * 100:.2f}%"
-        v["balanced_gap_vs_qwen_a"] = f"{(ours['final']['Balanced Accuracy'] - qwen['final']['A']['Balanced Accuracy']) * 100:.2f}%"
-    if qwen:
-        v["table_qwen_final"] = perf_table([("우리: UnivFD + Claude", ours["final"])] +
-                                           [(f"Qwen {k}", qwen["final"][k]) for k in QWEN_MODELS] +
-                                           [("Always FALSE", ours["always_false"])])
-        v["table_qwen_detectors"] = md_table(
-            ["판별기", "Accuracy", "Macro F1", "Balanced Acc.", "FPR"],
-            [["텍스트: Claude Haiku + 웹 검색 (우리)", *(pct(ours["text"][c]) for c in ("Accuracy", "Macro F1", "Balanced Accuracy", "FPR"))],
-             *[[f"텍스트: {name} (Qwen 실험)", *(pct(qwen["text"][key][c]) for c in ("Accuracy", "Macro F1", "Balanced Accuracy", "FPR"))]
-               for name, key in (("Qwen", "Qwen"), ("Text RAG", "Text RAG"), ("Selective Text RAG", "Selective"))],
-             ["이미지: UnivFD 정규화 (우리)", *(pct(ours["image"][c]) for c in ("Accuracy", "Macro F1", "Balanced Accuracy", "FPR"))],
-             *[[f"이미지: {name} (Qwen 실험)", *(pct(qwen["image"][key][c]) for c in ("Accuracy", "Macro F1", "Balanced Accuracy", "FPR"))]
-               for name, key in (("Qwen", "Qwen"), ("Image RAG + GenD", "Hybrid"))]])
-        for k in QWEN_MODELS:
-            for key in ("Accuracy", "Balanced Accuracy", "Macro F1", "FPR", "Recall"):
-                v[f"qwen_{k.lower()}_{key.lower().replace(' ', '_')}"] = pct(qwen["final"][k][key])
-        v["qwen_text_acc"] = pct(qwen["text"]["Qwen"]["Accuracy"])
-        v["qwen_image_acc"] = pct(qwen["image"]["Hybrid"]["Accuracy"])
+        for t in ("text", "image"):
+            v[f"qwen_{t}_best_acc"] = pct(max(m["Accuracy"] for m in qwen[t].values()))
     return v
 
 
