@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MiRAGeNews 사진(진짜 + AI)을 받아 AI 사진 판정용 폴더로 만든다. 통합 시험 세트도 함께 조립한다.
+"""MiRAGeNews 사진(진짜 + AI)을 받아 AI 사진 판정용 폴더로 만든다. 통합·교차·통일 평가 세트도 함께 조립한다.
 
 실행 (저장소 맨 위 폴더에서):
     pip install huggingface_hub pyarrow pillow
@@ -12,6 +12,8 @@
     data/ai_photos/ai_photos.csv                       사진마다 split, 정답, 출처, 생성기, 형식, 크기, 경로
     data/ai_photos/combined_test.csv                   통합 시험 세트 (사진 경로, 글, AI 여부, 글 불일치 여부)
     data/ai_photos/cross_test.csv                      교차 시험 세트 (사진 경로, 글, AI 여부, 글이 거짓인지)
+    data/ai_photos/unified_test.csv                    통일 평가 세트 (교차 시험 + 맥락 불일치, 다섯 종류와 최종 정답)
+    data/ai_photos/unified_val.csv                     통일 평가 세트의 검증용 (validation을 받았을 때만)
 """
 from __future__ import annotations
 
@@ -42,6 +44,8 @@ PHOTO_FIELDS = ["image_id", "split", "label", "source", "generator", "image_path
                 "format", "width", "height", "normalized_path"]
 COMBINED_FIELDS = ["item_id", "split", "image_path", "text", "is_ai", "is_mismatch", "normalized_path"]
 CROSS_FIELDS = ["item_id", "split", "image_path", "text", "is_ai", "text_fake", "normalized_path"]
+UNIFIED_FIELDS = ["item_id", "split", "image_path", "normalized_path", "text",
+                  "is_ai", "text_fake", "is_mismatch", "type", "label"]
 
 
 def image_ext(data: bytes) -> str:
@@ -145,22 +149,23 @@ def main(argv: list[str] | None = None, list_files=hub_list_files, download=hub_
                         help=f"가운데 {CROP}x{CROP} 자르기 + JPEG {JPEG_QUALITY} 버전도 만들기")
     parser.add_argument("--combined", default=str(HERE / "combined_test_pairs.csv"), help="통합 시험 세트 표")
     parser.add_argument("--cross", default=str(HERE / "cross_test_pairs.csv"), help="교차 시험 세트 표")
+    parser.add_argument("--unified", default=str(HERE / "unified_pairs.csv"), help="통일 평가 세트 표")
     parser.add_argument("--out", default=str(REPO_ROOT / "data" / "ai_photos"), help="저장 폴더")
     args = parser.parse_args(argv)
 
     started = time.time()
     tables, revisions = {}, set()
-    for name, path in (("combined", Path(args.combined)), ("cross", Path(args.cross))):
+    for name, path in (("combined", Path(args.combined)), ("cross", Path(args.cross)), ("unified", Path(args.unified))):
         meta = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
         revisions.add(meta["revision"])
         with open(path, newline="", encoding="utf-8") as f:
             tables[name] = [r for r in csv.DictReader(f) if r["split"] in args.splits]
     if len(revisions) != 1:
-        raise SystemExit(f"통합 시험 세트와 교차 시험 세트의 데이터 버전이 달라요: {sorted(revisions)}")
+        raise SystemExit(f"통합·교차·통일 평가 세트의 데이터 버전이 달라요: {sorted(revisions)}")
     revision = revisions.pop()
-    combined, cross = tables["combined"], tables["cross"]
+    combined, cross, unified = tables["combined"], tables["cross"], tables["unified"]
     need_texts = defaultdict(set)
-    for r in combined + cross:
+    for r in combined + cross + unified:
         need_texts[r["split"]].add(int(r["text_row"]))
 
     out = Path(args.out)
@@ -205,6 +210,23 @@ def main(argv: list[str] | None = None, list_files=hub_list_files, download=hub_
                 "text_fake": r["text_fake"], "normalized_path": photo["normalized_path"],
             })
 
+    unified_files = {"unified_test.csv": [r for r in unified if r["split"].startswith("test")],
+                     "unified_val.csv": [r for r in unified if r["split"] == "validation"]}
+    for name, items in unified_files.items():
+        if not items:
+            continue  # 해당 split을 받지 않았으면 만들지 않는다
+        with open(out / name, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=UNIFIED_FIELDS)
+            writer.writeheader()
+            for r in items:
+                photo = by_id[f"{r['split']}-{int(r['image_row']):05d}"]
+                writer.writerow({
+                    "item_id": r["item_id"], "split": r["split"], "image_path": photo["image_path"],
+                    "normalized_path": photo["normalized_path"], "text": texts[(r["split"], int(r["text_row"]))],
+                    "is_ai": r["is_ai"], "text_fake": r["text_fake"], "is_mismatch": r["is_mismatch"],
+                    "type": r["type"], "label": r["label"],
+                })
+
     size_mb = sum((out / p["image_path"]).stat().st_size for p in photos) / 1e6
     counts = Counter((p["split"], p["label"]) for p in photos)
     print(f"\n완료 ({time.time() - started:.0f}초) → {out}")
@@ -216,8 +238,13 @@ def main(argv: list[str] | None = None, list_files=hub_list_files, download=hub_
               f"{CROP}px보다 작아 뺀 사진 {too_small}장 (normalized_path가 빈칸)")
     print(f"- 통합 시험 세트 combined_test.csv: {len(combined)}문항")
     print(f"- 교차 시험 세트 cross_test.csv: {len(cross)}문항")
+    for name, items in unified_files.items():
+        if items:
+            kinds = Counter(r["type"] for r in items)
+            print(f"- 통일 평가 세트 {name}: {len(items)}문항 ("
+                  + ", ".join(f"{k} {kinds[k]}" for k in ("TT", "TT_x", "TF", "FT", "FF")) + ")")
     print("- 정답: label·is_ai 0 = 진짜, 1 = AI / is_mismatch 0 = 글 맞음, 1 = 글 안 맞음 / "
-          "text_fake 0 = 기사 글(사실), 1 = 지어낸 글(거짓)")
+          "text_fake 0 = 기사 글(사실), 1 = 지어낸 글(거짓) / label TRUE = 사진 진짜·글 사실·같은 사건")
     return 0
 
 
