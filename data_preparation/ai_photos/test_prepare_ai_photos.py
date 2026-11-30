@@ -45,9 +45,16 @@ def hub(tmp_path):
         (image_bytes((600, 338), (0, 30, 0), "JPEG"), 0, "real caption 2"),
         (image_bytes((600, 338), (0, 40, 0), "JPEG"), 0, "real caption 3"),
     ]
+    validation = [
+        (image_bytes((400, 300), (0, 0, 10), "JPEG"), 1, "val ai caption 0"),
+        (image_bytes((400, 300), (0, 0, 20), "JPEG"), 1, "val ai caption 1"),
+        (image_bytes((400, 300), (0, 0, 30), "JPEG"), 0, "val real caption 2"),
+        (image_bytes((400, 300), (0, 0, 40), "JPEG"), 0, "val real caption 3"),
+    ]
     root = tmp_path / "hub"
     write_parquet(root / "data/train-00000-of-00002.parquet", train[:3])
     write_parquet(root / "data/train-00001-of-00002.parquet", train[3:])
+    write_parquet(root / "data/validation-00000-of-00001.parquet", validation)
     write_parquet(root / "data/test1_nyt_mj-00000-of-00001.parquet", test1)
     files = [str(p.relative_to(root)).replace("\\", "/") for p in root.rglob("*.parquet")]
 
@@ -75,13 +82,28 @@ def hub(tmp_path):
             ("cross-test1_nyt_mj-0003", "test1_nyt_mj", 0, 0, 1, 1),
         ])
     (tmp_path / "cross_test_pairs.meta.json").write_text(json.dumps({"revision": "rev1"}), encoding="utf-8")
-    return {"combined": combined, "cross": cross, "source": {"train": train, "test1_nyt_mj": test1},
+
+    # 통일 평가 세트: 교차 시험 칸 + 맥락 불일치(진짜 사진 + 다른 사건의 기사 글), test와 validation
+    unified = tmp_path / "unified_pairs.csv"
+    with open(unified, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["item_id", "split", "image_row", "text_row", "is_ai", "text_fake", "is_mismatch", "type", "label"])
+        w.writerows([
+            ("cross-test1_nyt_mj-0000", "test1_nyt_mj", 2, 2, 0, 0, 0, "TT", "TRUE"),
+            ("cross-test1_nyt_mj-0001", "test1_nyt_mj", 2, 0, 0, 1, 0, "TF", "FALSE"),
+            ("ctx-test1_nyt_mj-0000", "test1_nyt_mj", 2, 3, 0, 0, 1, "TT_x", "FALSE"),
+            ("cross-validation-0000", "validation", 3, 3, 0, 0, 0, "TT", "TRUE"),
+            ("ctx-validation-0000", "validation", 3, 2, 0, 0, 1, "TT_x", "FALSE"),
+        ])
+    (tmp_path / "unified_pairs.meta.json").write_text(json.dumps({"revision": "rev1"}), encoding="utf-8")
+    return {"combined": combined, "cross": cross, "unified": unified,
+            "source": {"train": train, "validation": validation, "test1_nyt_mj": test1},
             "list_files": lambda revision: files, "download": lambda revision, name: str(root / name)}
 
 
-def run(hub, out, *extra):
-    return prep.main(["--splits", "train", "test1_nyt_mj", "--combined", str(hub["combined"]),
-                      "--cross", str(hub["cross"]), "--out", str(out), *extra],
+def run(hub, out, *extra, splits=("train", "test1_nyt_mj")):
+    return prep.main(["--splits", *splits, "--combined", str(hub["combined"]), "--cross", str(hub["cross"]),
+                      "--unified", str(hub["unified"]), "--out", str(out), *extra],
                      list_files=hub["list_files"], download=hub["download"])
 
 
@@ -96,6 +118,8 @@ def test_photo_table_matches_source(hub, tmp_path):
     photos = {p["image_id"]: p for p in read(out / "ai_photos.csv")}
     assert len(photos) == 10
     for split, rows in hub["source"].items():
+        if split == "validation":
+            continue  # 이 실행에서는 받지 않은 split
         for row, (data, label, _) in enumerate(rows):
             p = photos[f"{split}-{row:05d}"]
             assert (out / p["image_path"]).read_bytes() == data  # 두 번째 파일의 행 번호도 맞는지
@@ -158,6 +182,30 @@ def test_cross_table_assembles_text_and_photo(hub, tmp_path):
     assert ai_true["image_path"] == "images/test1_nyt_mj/0.png"
     assert ai_true["text"] == "real caption 2"
     assert (ai_true["is_ai"], ai_true["text_fake"]) == ("1", "0")
+
+
+def test_unified_tables_assemble_test_and_validation(hub, tmp_path):
+    out = tmp_path / "out"
+    assert run(hub, out, "--normalize", splits=("validation", "test1_nyt_mj")) == 0
+    test = {c["item_id"]: c for c in read(out / "unified_test.csv")}
+    val = {c["item_id"]: c for c in read(out / "unified_val.csv")}
+    assert list(next(iter(test.values()))) == prep.UNIFIED_FIELDS
+    assert set(test) == {"cross-test1_nyt_mj-0000", "cross-test1_nyt_mj-0001", "ctx-test1_nyt_mj-0000"}
+    ctx = test["ctx-test1_nyt_mj-0000"]  # 진짜 사진 2번 + 다른 사건의 기사 글 3번
+    assert (ctx["image_path"], ctx["normalized_path"]) == ("images/test1_nyt_mj/2.jpg", "normalized/test1_nyt_mj/2.jpg")
+    assert ctx["text"] == "real caption 3"
+    assert (ctx["is_ai"], ctx["text_fake"], ctx["is_mismatch"], ctx["type"], ctx["label"]) == ("0", "0", "1", "TT_x", "FALSE")
+    assert test["cross-test1_nyt_mj-0000"]["label"] == "TRUE"
+    assert set(val) == {"cross-validation-0000", "ctx-validation-0000"}
+    assert val["ctx-validation-0000"]["text"] == "val real caption 2"
+    assert val["ctx-validation-0000"]["image_path"] == "images/validation/3.jpg"
+
+
+def test_unified_val_skipped_without_validation_split(hub, tmp_path):
+    out = tmp_path / "out"
+    run(hub, out)
+    assert len(read(out / "unified_test.csv")) == 3
+    assert not (out / "unified_val.csv").exists()
 
 
 def test_different_revisions_stop(hub, tmp_path):
