@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""작은 RAG: 위키백과에서 근거를 찾고, 우리 GPU의 Llama-3.1-8B-Instruct가 읽고 판정한다 (전부 무료).
+"""작은 RAG: 위키백과 또는 Guardian 기사에서 근거를 찾고, 우리 GPU의 Llama-3.1-8B-Instruct가 읽고 판정한다 (전부 무료).
 
 한 글마다
   1) Llama가 위키백과 검색어를 만든다 (3~6 단어)
   2) 위키백과 API로 검색해서 위쪽 문서 3개의 첫 부분(요약)을 가져온다
   3) Llama가 근거와 글을 같이 읽고 {"verdict": real|fake|unverifiable, "fake_prob": 0~1} 로 답한다
+--retriever guardian 이면 2)를 Guardian 기사 검색으로 바꾼다 (키: .env 의 GUARDIAN_API_KEY, 헤더로만 보냄)
+  - 검색어 단어를 모두 포함하는 기사(AND)를 관련도 순으로 3개 찾고, 없으면 앞 3단어로 한 번 더 찾는다
+  - 기사 본문에서 글과 단어가 많이 겹치는 문장만 골라 근거로 쓴다
+  - 하루 500번 한도라 검색 결과를 data/rag_cache/guardian.json 에 저장해 다시 쓴다 (본문 저작권 때문에 깃에 안 올림)
 --no-retrieval 을 주면 2)를 건너뛰고 Llama 지식만으로 판정한다 (검색이 도움이 되는지 비교용)
 
 정답 사이트 제외: 위키백과만 검색해서 데이터셋·논문 페이지는 원래 나오지 않는다.
@@ -25,6 +29,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -45,6 +50,10 @@ PREFILL = '{"verdict": "'
 
 WIKI = "https://en.wikipedia.org/w/api.php"
 USER_AGENT = "DL6team-RAG/0.1 (student research project)"
+
+GUARDIAN_QUERY_PROMPT = """Write a news-search query of 3 to 5 keywords for finding newspaper articles about the exact event in this news text. Use the most specific names: people, organisations, places, distinctive things. Do not use generic words like news, report, said. Output only the keywords separated by spaces.
+
+News text: {text}"""
 
 QUERY_PROMPT = """Write a short English Wikipedia search query (3 to 6 keywords) that would find background on the main event, people or place in this news text. Output only the query.
 
@@ -86,6 +95,85 @@ def wiki_search(query: str, k: int = 3, chars: int = 800) -> list[dict]:
     return [d for d in docs if d["text"] and not any(w in (d["title"] + d["text"]).lower() for w in LEAK_WORDS)]
 
 
+GUARDIAN = "https://content.guardianapis.com/search"
+CACHE = REPO_ROOT / "data" / "rag_cache" / "guardian.json"
+STOP = set("the a an of to in on for and or with at by from is was were are be been as that this it its his her their "
+           "has have had will would said says after over into about than but not who which".split())
+
+
+class GuardianDailyLimit(Exception):
+    pass
+
+
+def env_key(name: str) -> str:
+    for line in (REPO_ROOT / ".env").read_text(encoding="utf-8").splitlines():
+        if line.startswith(name + "="):
+            return line.split("=", 1)[1].strip().strip('"').strip("'")
+    raise SystemExit(f".env에 {name}가 없어요.")
+
+
+def words(s: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9']+", s.lower()) if w not in STOP and len(w) > 2}
+
+
+class Guardian:
+    def __init__(self):
+        self.key = env_key("GUARDIAN_API_KEY")
+        self.cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
+        self.calls = 0
+
+    def _get(self, q: str) -> list[dict]:
+        params = {"q": q, "page-size": 5, "order-by": "relevance", "show-fields": "bodyText", "type": "article"}
+        ck = json.dumps(params, sort_keys=True)
+        if ck in self.cache:
+            return self.cache[ck]
+        req = urllib.request.Request(f"{GUARDIAN}?{urllib.parse.urlencode(params)}",
+                                     headers={"api-key": self.key, "User-Agent": USER_AGENT})
+        for attempt in range(4):
+            try:
+                r = urllib.request.urlopen(req, timeout=30)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    raise GuardianDailyLimit()
+                time.sleep(5 * (attempt + 1))
+            except Exception:  # noqa: BLE001
+                time.sleep(5 * (attempt + 1))
+        else:
+            return []
+        self.calls += 1
+        if r.headers.get("X-RateLimit-Remaining-Day") == "0":
+            print("Guardian 하루 한도를 다 썼어요.", flush=True)
+        res = [{"title": x["webTitle"], "date": x["webPublicationDate"][:10],
+                "body": x.get("fields", {}).get("bodyText", "")} for x in json.load(r)["response"]["results"]]
+        self.cache[ck] = res
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        CACHE.write_text(json.dumps(self.cache, ensure_ascii=False), encoding="utf-8")
+        time.sleep(1.1)  # 분당 60번 한도
+        return res
+
+    def search(self, query: str, claim: str, chars: int = 800) -> list[dict]:
+        terms = [w for w in re.findall(r"[A-Za-z0-9'-]+", query) if w.lower() not in STOP][:6]
+        if not terms:
+            return []
+        arts = self._get(" AND ".join(terms))
+        if not arts and len(terms) > 3:
+            arts = self._get(" AND ".join(terms[:3]))
+        cw = words(claim)
+        docs = []
+        for a in arts:
+            if any(w in (a["title"] + a["body"]).lower() for w in LEAK_WORDS):
+                continue
+            # 글과 겹치는 단어가 적으면 다른 사건 기사로 보고 버린다
+            if len(words(a["title"] + " " + a["body"]) & cw) < max(3, len(cw) // 3):
+                continue
+            sents = re.split(r"(?<=[.!?])\s+", a["body"])
+            best = sorted(range(len(sents)), key=lambda i: -len(words(sents[i]) & cw))[:4]
+            text = " ".join(sents[i] for i in sorted(best))[:chars]
+            docs.append({"title": f"{a['title']} ({a['date']})", "text": text})
+        return docs[:3]
+
+
 class Llama:
     def __init__(self, name: str):
         self.tok = AutoTokenizer.from_pretrained(name, padding_side="left")
@@ -98,7 +186,7 @@ class Llama:
     def next_word(self, prompts: list[str], assistant: list[str]) -> torch.Tensor:
         """대화 끝(assistant 답 뒤)에서 다음 단어가 " fake" / " real" 일 확률."""
         texts = [self.tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False,
-                                              add_generation_prompt=True) + a for p, a in zip(prompts, assistant)]
+                                              add_generation_prompt=True, enable_thinking=False) + a for p, a in zip(prompts, assistant)]
         enc = self.tok(texts, return_tensors="pt", padding=True, add_special_tokens=False).to("cuda")
         with torch.no_grad():
             logits = self.model(**enc).logits[:, -1].float()
@@ -106,7 +194,7 @@ class Llama:
 
     def chat(self, prompts: list[str], max_new: int, prefill: str = "") -> tuple[list[str], torch.Tensor]:
         texts = [self.tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False,
-                                              add_generation_prompt=True) + prefill for p in prompts]
+                                              add_generation_prompt=True, enable_thinking=False) + prefill for p in prompts]
         enc = self.tok(texts, return_tensors="pt", padding=True, add_special_tokens=False).to("cuda")
         with torch.no_grad():
             out = self.model.generate(**enc, max_new_tokens=max_new, do_sample=False, temperature=None, top_p=None,
@@ -136,6 +224,9 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="meta-llama/Llama-3.1-8B-Instruct")
     p.add_argument("--no-retrieval", action="store_true")
+    p.add_argument("--retriever", default="wiki", choices=["wiki", "guardian"])
+    p.add_argument("--reuse-queries", default=None,
+                   help="다른 실행의 raw jsonl에서 검색어를 가져와 씀 (같은 근거로 모델만 비교, 검색 한도 절약)")
     p.add_argument("--cot", action="store_true", help="사실을 먼저 비교하고 판정 (느리지만 더 꼼꼼)")
     p.add_argument("--chars", type=int, default=800, help="위키백과 문서마다 가져올 글자 수")
     p.add_argument("--limit", type=int, default=None)
@@ -151,7 +242,7 @@ def main() -> int:
 
     out = Path(args.out)
     name = {"meta-llama/Llama-3.1-8B-Instruct": "llama8b"}.get(args.model, args.model.split("/")[-1].lower())
-    tag = f"{name}_{'nosearch' if args.no_retrieval else 'wiki'}{args.tag}_{args.split}"
+    tag = f"{name}_{'nosearch' if args.no_retrieval else args.retriever}{args.tag}_{args.split}"
     path = out / f"raw_{tag}.jsonl"
     if args.split == "test":
         cross = pd.read_csv(Path(args.data) / "cross_test.csv")
@@ -175,23 +266,39 @@ def main() -> int:
         return 0
 
     llm = Llama(args.model)
+    guardian = Guardian() if args.retriever == "guardian" and not args.no_retrieval else None
+    qprompt = GUARDIAN_QUERY_PROMPT if guardian else QUERY_PROMPT
+    src_name = "Guardian news articles" if guardian else "Wikipedia"
+    reuse = ({json.loads(l)["text"]: json.loads(l)["query"] for l in Path(args.reuse_queries).read_text(
+        encoding="utf-8").splitlines() if l.strip()} if args.reuse_queries else None)
+    ignore = ("If the evidence is not about this same event, ignore it and judge from what you reliably know.\n"
+              if guardian else "")
     started = time.time()
     with path.open("a", encoding="utf-8") as f:
         for i in range(0, len(todo), args.batch):
             chunk = todo[i:i + args.batch]
             queries, evidence = [""] * len(chunk), [[] for _ in chunk]
             if not args.no_retrieval:
-                queries = [q.strip().strip('"').splitlines()[0][:120] if q.strip() else r.text[:120] for q, r in
-                           zip(llm.chat([QUERY_PROMPT.format(text=r.text) for r in chunk], 24)[0], chunk)]
-                evidence = [wiki_search(q, chars=args.chars) for q in queries]
+                if reuse:
+                    queries = [reuse[r.text] for r in chunk]
+                else:
+                    queries = [q.strip().strip('"').splitlines()[0][:120] if q.strip() else r.text[:120] for q, r in
+                               zip(llm.chat([qprompt.format(text=r.text) for r in chunk], 24)[0], chunk)]
+                try:
+                    evidence = [guardian.search(q, r.text, chars=args.chars) if guardian
+                                else wiki_search(q, chars=args.chars) for q, r in zip(queries, chunk)]
+                except GuardianDailyLimit:
+                    print("Guardian 하루 한도(500번)에 걸려서 멈춰요. 내일 다시 실행하면 이어서 해요.", flush=True)
+                    break
             prompts, evs = [], []
             for r, docs in zip(chunk, evidence):
                 ev = "".join(f"[{k + 1}] {d['title']}: {d['text']}\n" for k, d in enumerate(docs))
-                ev = f"Evidence from Wikipedia (may be unrelated):\n{ev}\n" if not args.no_retrieval else ""
+                ev = f"Evidence from {src_name} (may be unrelated):\n{ev}\n" if not args.no_retrieval else ""
                 if not args.no_retrieval and not docs:
-                    ev = "Evidence from Wikipedia: (nothing found)\n\n"
+                    ev = f"Evidence from {src_name}: (nothing found)\n\n"
                 evs.append(ev)
-                prompts.append(JUDGE_PROMPT.format(source=SOURCES[r.split], evidence=ev, text=r.text))
+                prompts.append(JUDGE_PROMPT.format(source=SOURCES[r.split], evidence=ev + (ignore if docs else ""),
+                                                   text=r.text))
             if args.cot:
                 prompts = [COT_PROMPT.format(source=SOURCES[r.split], text=r.text, evidence=ev)
                            for r, ev in zip(chunk, evs)]

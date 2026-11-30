@@ -1,0 +1,2 @@
+split,n,auc,acc,fpr,tpr,unverifiable
+validation,300,0.6488,0.5867,0.5503,0.7219,70

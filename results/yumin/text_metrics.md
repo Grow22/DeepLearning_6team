@@ -64,11 +64,25 @@
 | Llama, 검색 없이 | 안 씀 | 0.801 |
 | Llama + 위키백과 | 위키백과 | 0.764 |
 | Llama + 위키백과 + "사실 먼저 비교 후 판정" (문서 1,500자) | 위키백과 | 0.678 |
+| Llama + Guardian 기사 본문 (2026-11-30) | Guardian API | 0.749 |
+| Llama + Guardian, 검색 없이 판정과 합침 (5겹 교차) | Guardian API | 0.774 |
 | DeBERTa + Llama 검색 없이 (5겹 교차로 합침) | 안 씀 | 0.971 |
+| Qwen3-4B-Instruct-2507, 검색 없이 | 안 씀 | 0.649 |
+| Qwen3-4B + Guardian (Llama와 같은 검색 결과) | Guardian API | 0.718 |
+| Qwen3-14B (생각 모드 끔), 검색 없이 | 안 씀 | 0.738 |
+| **Qwen3-14B + Guardian** (Llama와 같은 검색 결과) | Guardian API | **0.761** |
+
+- Qwen3는 transformers 4.51 이상이 필요해서, `C:\DL_DEEPFAKE\venv_qwen` 가상환경(`--system-site-packages`, transformers 4.57)에서 돌렸어요. 팀 공용 환경(4.45)은 그대로예요. TensorFlow 충돌을 피하려고 `USE_TF=0`을 줬어요.
+- Qwen3는 Guardian 근거를 붙이면 올랐어요 (4B +0.07, 14B +0.02). Llama 8B는 떨어졌어요. 근거를 다루는 능력이 모델마다 달라요.
 
 해석
 - **위키백과 근거를 붙이면 오히려 떨어졌어요.** 위키백과 요약에는 큰 사건의 배경만 있고, 기사 속 구체적인 사실(누가 석방됐는지, 몇 명인지)은 거의 없어요. 관련 없는 근거가 8B 모델을 헷갈리게 했어요.
 - "사실 먼저 비교" 방식은 Llama 8B가 근거와 맞지 않는데도 "맞는다"고 하거나, 반대로 거의 다 "fake"라고 해서 더 나빠졌어요.
+- **Guardian 기사로 바꿔도 검색 없이(0.801)보다 낮았어요 (0.749).**
+  - 방법: Llama가 고유명사 위주 검색어 3~5개를 만들어요 → 모든 단어를 포함하는 일반 기사(라이브 블로그 제외)를 관련도 순으로 찾아요 → 글과 단어가 적게 겹치는 기사는 버려요 → 본문에서 글과 많이 겹치는 문장 4개를 근거로 써요.
+  - 300개 중 247개에서 근거 기사를 찾았지만, 대부분 같은 사건이 아니었어요. validation 글은 NYT 사진 설명이라 브루클린 화재처럼 지역 소식이 많아요. 영국 신문인 Guardian에는 그런 기사가 거의 없어요.
+  - 근거가 들어가면 Llama 8B가 거의 다 "real"로 답해요 (거짓 글을 잡은 비율 11%). 다른 사건의 기사도 "맞는 근거"로 받아들이는 것 같아요.
+  - Guardian 무료 키는 하루 500번이에요. 검색 결과는 `data/rag_cache/guardian.json`에 저장해 다시 써요. 기사 본문은 저작권이 있어서 깃에 올리지 않아요.
 - 같은 조건에서 장성준 님의 Claude Haiku 5.5 + 웹 검색은 test 1,660개에서 AUC 0.918이었어요 (비용 $34.42). **좋은 RAG에는 실제 뉴스 기사를 찾는 검색과 더 강한 모델이 필요해요.**
 - Qwen3-4B도 시험하려 했지만, 설치된 transformers 4.45가 Qwen3를 지원하지 않아 못 했어요. 다른 학습 환경이 깨질 수 있어서 transformers를 올리지 않았어요.
 
@@ -92,4 +106,15 @@ python results/yumin/text_check/deberta_baseline.py
 python results/yumin/text_check/gemini_check.py            # 검색 없이
 python results/yumin/text_check/gemini_check.py --search   # 검색 사용 (유료 등급 필요)
 python results/yumin/text_check/gemini_check.py --report   # 지금까지 결과 채점
+```
+
+RAG 재현 (validation 300개, GPU 1):
+
+```bash
+python results/yumin/text_check/wiki_rag.py --split validation --no-retrieval          # Llama 혼자
+python results/yumin/text_check/wiki_rag.py --split validation                         # Llama + 위키백과
+python results/yumin/text_check/wiki_rag.py --split validation --retriever guardian    # Llama + Guardian
+# Qwen3 (별도 가상환경, USE_TF=0), 같은 검색어 재사용
+python results/yumin/text_check/wiki_rag.py --split validation --model Qwen/Qwen3-14B --retriever guardian \
+    --reuse-queries results/yumin/text_check/raw_llama8b_guardian_validation.jsonl
 ```
