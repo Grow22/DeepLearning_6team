@@ -144,6 +144,9 @@ train 글 10,000개로 미세조정했고, 임계값은 0.4219예요.
 
 | 폴더·파일 | 내용 |
 |---|---|
+| [SUMMARY.md](SUMMARY.md) | **지금까지 한 일 요약** (팀 모델 합치기, 최종 판정 방법, 남은 일 포함) |
+| `combine/` | 사진(CommFor) + 글(장성준 Claude) 합친 통합 시험 채점 코드와 결과 |
+| `commfor/eval_pilot_korea.py` | 한국 선거 사진 파일럿(진짜 50 + AI 30) 시험 코드와 결과 |
 | [metrics.md](metrics.md) | 사진 판정 전체 표와 해석 |
 | [text_metrics.md](text_metrics.md) | 글 판정 전체 표, 해석, 재현 명령 |
 | `ai_photos.csv` | 사진 대표 판정 (지금은 UnivFD 재학습 헤드, 맞춤 사진) |
