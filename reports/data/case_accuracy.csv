@@ -1,0 +1,5 @@
+text_truth,image_truth,samples,correct,accuracy
+TRUE,REAL,1250,642,0.5136
+TRUE,FAKE,1250,982,0.7856
+FALSE,REAL,1250,1096,0.8768
+FALSE,FAKE,1250,1187,0.9496

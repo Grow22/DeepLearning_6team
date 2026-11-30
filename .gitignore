@@ -221,3 +221,6 @@ __marimo__/
 
 # 내려받은 데이터 (사진은 깃에 올리지 않음)
 data/
+
+# 보고서 표 (reports/build_report.py가 만든다): 위의 data/ 규칙에서 빼기
+!reports/data/
