@@ -252,9 +252,10 @@ def claims_unified(summary: dict, split: dict) -> list[tuple[str, bool]]:
          bool(others) and split.get("test1_nyt_mj", 1.0) < min(others)),
         ("웹 검색을 빼면(Exp 3) 거짓 글 정확도와 Accuracy가 떨어진다",
          t["exp3"]["TF"] < t["exp2"]["TF"] and m["exp3"]["Accuracy"] < m["exp2"]["Accuracy"]),
-        ("Exp 4가 Exp 1–4 중 Balanced Accuracy가 가장 높고 FPR이 가장 낮다",
-         m["exp4"]["Balanced Accuracy"] == max(m[e]["Balanced Accuracy"] for e in exps)
-         and m["exp4"]["FPR"] == min(m[e]["FPR"] for e in exps)),
+        ("사진 판별만 CommFor로 바꾸면(Exp 2→4) FPR이 줄고, Exp 4의 Accuracy·Balanced Accuracy가 Exp 1–4 중 가장 높다",
+         m["exp4"]["FPR"] < m["exp2"]["FPR"]
+         and m["exp4"]["Accuracy"] == max(m[e]["Accuracy"] for e in exps)
+         and m["exp4"]["Balanced Accuracy"] == max(m[e]["Balanced Accuracy"] for e in exps)),
     ]
 
 
@@ -413,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline", default=None,
                         help="팀 공통 Qwen Baseline의 통일 평가 세트 예측 CSV (item_id + 예측 칸). 있으면 표에 Baseline 줄과 차이 칸 추가")
     parser.add_argument("--baseline-col", default="prediction", help="Baseline 파일에서 TRUE/FALSE 예측이 든 칸 이름")
+    parser.add_argument("--commfor-info", default=str(REPO_ROOT / "results" / "장성준" / "commfor_norm_threshold.json"),
+                        help="Exp 4 CommFor 기준값 정보 (results/장성준/commfor_norm.py threshold 결과)")
     parser.add_argument("--template", default=str(REPORTS / "README_template.md"))
     parser.add_argument("--readme", default=str(REPO_ROOT / "README.md"))
     parser.add_argument("--reports", default=str(REPORTS))
@@ -483,7 +486,8 @@ def main(argv: list[str] | None = None) -> int:
     failed = [c for c, ok in claims_of(ours, splits, shares, qwen) + claims_unified(usum, ctx_split) if not ok]
     if failed:
         raise SystemExit("보고서 문장이 결과와 맞지 않아요. reports/README_template.md를 고쳐 주세요:\n  - " + "\n  - ".join(failed))
-    values = report_values(head, ours, splits, shares, qwen) | unified_values(usum, ctx, ctx_split)
+    commfor_info = json.loads(Path(args.commfor_info).read_text(encoding="utf-8"))
+    values = report_values(head, ours, splits, shares, qwen) | unified_values(usum, ctx, ctx_split) | commfor_values(commfor_info)
     template = Path(args.template).read_text(encoding="utf-8")
     try:
         readme = render(template, values)
@@ -509,6 +513,12 @@ def report_values(head, ours, splits, shares, qwen) -> dict:
         for t in ("text", "image"):
             v[f"qwen_{t}_best_acc"] = pct(max(m["Accuracy"] for m in qwen[t].values()))
     return v
+
+
+def commfor_values(info: dict) -> dict:
+    """README 틀의 CommFor(Exp 4) 기준값 자리 (results/장성준/commfor_norm_threshold.json)."""
+    return {"cf_threshold": f"{info['threshold']:.3g}", "cf_val_accuracy": pct(info["val_accuracy"]),
+            "cf_val_images": num(info["val_images"]), "cf_test_accuracy": pct(info["test_accuracy"])}
 
 
 def unified_values(usum: dict, ctx: dict, ctx_split: dict) -> dict:

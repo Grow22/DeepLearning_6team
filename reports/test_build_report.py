@@ -270,3 +270,27 @@ def test_baseline_note_changes_once_baseline_is_given():
     assert "--baseline" in waiting
     given = br.unified_values(br.unified_summary(rows, {r["item_id"]: "FALSE" for r in rows}), ctx, split)["baseline_note"]
     assert "--baseline" not in given and "False F1" in given
+
+
+def test_exp4_claim_compares_fpr_with_exp2_only():
+    # Exp 1은 맥락 모듈이 없어 정상 오탐이 적을 수 있다. Exp 4 문장은 사진만 바꾼 Exp 2와의 FPR 비교만 말한다.
+    s, split = fake_unified()
+    s["metrics"]["exp1"]["FPR"] = 0.30
+    assert [c for c, ok in br.claims_unified(s, split) if not ok] == []
+    s["metrics"]["exp4"]["FPR"] = 0.70  # Exp 2(0.67)보다 높아지면 틀림
+    broken = [c for c, ok in br.claims_unified(s, split) if not ok]
+    assert len(broken) == 1 and "Exp 4" in broken[0]
+
+
+def test_exp4_claim_needs_the_highest_accuracy():
+    s, split = fake_unified()
+    s["metrics"]["exp2"]["Accuracy"] = 0.84  # Exp 4(0.83)보다 높음
+    broken = [c for c, ok in br.claims_unified(s, split) if not ok]
+    assert len(broken) == 1 and "Exp 4" in broken[0]
+
+
+def test_commfor_values_show_threshold_and_validation_accuracy():
+    v = br.commfor_values({"threshold": 0.000294998754, "val_accuracy": 0.765358361774744, "val_images": 2344,
+                           "test_accuracy": 0.7836})
+    assert v == {"cf_threshold": "0.000295", "cf_val_accuracy": "76.54%", "cf_val_images": "2,344",
+                 "cf_test_accuracy": "78.36%"}

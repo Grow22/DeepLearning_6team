@@ -1,0 +1,12 @@
+{
+  "model": "OwensLab/commfor-model-384",
+  "photos": "normalized",
+  "threshold": 0.000294998754,
+  "threshold_rule": "validation(정규화) 정확도 최대, 점수 ≥ 기준값이면 AI (YuMin best_threshold와 같음)",
+  "val_accuracy": 0.765358361774744,
+  "val_images": 2344,
+  "test_images": 2500,
+  "test_accuracy": 0.7836,
+  "reference": "preds_commfor384_tval_norm.csv",
+  "reference_max_abs_diff": 1.957100000005152e-05
+}

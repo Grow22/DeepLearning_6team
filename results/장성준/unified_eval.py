@@ -3,7 +3,7 @@
 
 판정 흐름 (실험 계획 PDF): 모듈 1 사진 진위와 모듈 2 글 사실 여부를 보고, 둘 다 진짜일 때만 모듈 3 맥락을 본다.
 하나라도 걸리면 FALSE, 셋 다 통과하면 TRUE.
-    모듈 1 사진  UnivFD (univfd_normalized.py, 기준값은 validation에서 고른 값) 또는 CommFor (YuMin 결과)
+    모듈 1 사진  UnivFD (univfd_normalized.py) 또는 CommFor 384 (commfor_norm.py). 기준값은 둘 다 정규화 validation에서 고른 값
     모듈 2 글    Claude Haiku 5.5 판정 (factcheck.py). 거짓일 확률 0.5 이상이면 거짓. 웹 검색 있음/없음
     모듈 3 맥락  CLIP ViT-L/14 사진 특징과 글 특징의 코사인 유사도가 기준값보다 낮으면 안 맞음.
                  기준값은 통일 validation의 TT(맞는 짝)와 TT_x(다른 사건의 사실 글) 문항에서 정확도가 가장 높은 값
@@ -16,8 +16,7 @@
 실행 (저장소 맨 위 폴더에서):
     python data_preparation/prepare_all.py          # unified_test.csv, unified_val.csv
     python results/장성준/univfd_normalized.py      # 사진 특징과 UnivFD 점수
-    git fetch origin image-detection/univfd-baseline   # 팀원 CommFor 판정 (Exp 4)
-    mkdir -p data/commfor && git show FETCH_HEAD:results/yumin/commfor/preds_commfor384_tval_norm.csv > data/commfor/preds_commfor384_tval_norm.csv
+    python results/장성준/commfor_norm.py threshold   # Exp 4 CommFor 판정 (기준값은 정규화 validation에서, commfor_norm.py 참고)
     python results/장성준/unified_eval.py
 글 판정은 저장소에 있는 factcheck_scores.csv(웹 검색), factcheck_nosearch_scores.csv(검색 없이)를 쓴다.
 결과:
@@ -112,7 +111,7 @@ def main(argv: list[str] | None = None, text_encoder=None) -> int:
     parser.add_argument("--data", default=str(REPO_ROOT / "data"))
     parser.add_argument("--image-dir", default=None, help="univfd_normalized.py 결과 폴더 (기본: data/univfd_norm)")
     parser.add_argument("--commfor", default=None,
-                        help="YuMin CommFor 판정 (image_id, pred, score). 기본: data/commfor/preds_commfor384_tval_norm.csv")
+                        help="CommFor 판정 (image_id, pred, score). 기본: data/commfor/preds_commfor384_normval_norm.csv")
     parser.add_argument("--factcheck", default=str(HERE / "factcheck_scores.csv"), help="글 판정 (웹 검색)")
     parser.add_argument("--factcheck-nosearch", default=str(HERE / "factcheck_nosearch_scores.csv"), help="글 판정 (검색 없이)")
     parser.add_argument("--out", default=str(REPO_ROOT / "reports" / "data"))
@@ -121,11 +120,11 @@ def main(argv: list[str] | None = None, text_encoder=None) -> int:
 
     data, out = Path(args.data), Path(args.out)
     image_dir = Path(args.image_dir) if args.image_dir else data / "univfd_norm"
-    commfor_csv = Path(args.commfor) if args.commfor else data / "commfor" / "preds_commfor384_tval_norm.csv"
+    commfor_csv = Path(args.commfor) if args.commfor else data / "commfor" / "preds_commfor384_normval_norm.csv"
     need = {"통일 시험 세트": (data / "ai_photos" / "unified_test.csv", "python data_preparation/prepare_all.py"),
             "통일 validation 세트": (data / "ai_photos" / "unified_val.csv", "python data_preparation/prepare_all.py"),
             "UnivFD 점수": (image_dir / "scores.csv", "python results/장성준/univfd_normalized.py"),
-            "CommFor 판정": (commfor_csv, "이 파일 맨 위 설명의 git show 줄"),
+            "CommFor 판정": (commfor_csv, "python results/장성준/commfor_norm.py threshold"),
             "글 판정(웹 검색)": (Path(args.factcheck), "python results/장성준/factcheck.py --export …"),
             "글 판정(검색 없이)": (Path(args.factcheck_nosearch), "python results/장성준/factcheck.py --no-search --export …")}
     for name, (path, hint) in need.items():
