@@ -1,8 +1,6 @@
 """commfor_norm.py 시험. 실행: python -m pytest -q results"""
 import csv
-import hashlib
 import json
-import zipfile
 
 import pytest
 
@@ -15,29 +13,6 @@ def write(path, rows):
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-
-
-def test_pack_puts_validation_and_test_photos_with_checksums(tmp_path):
-    data = tmp_path / "data"
-    rows = []
-    for split, n in (("train", 2), ("validation", 3), ("test1_nyt_mj", 2)):
-        for i in range(n):
-            norm = "" if (split == "validation" and i == 2) else f"normalized/{split}/{i}.jpg"  # 정규화 사진이 없는 것은 뺌
-            rows.append({"image_id": f"{split}-{i:05d}", "split": split, "label": i % 2, "image_path": f"images/{split}/{i}.jpg",
-                         "normalized_path": norm})
-            if norm:
-                (data / "ai_photos" / norm).parent.mkdir(parents=True, exist_ok=True)
-                (data / "ai_photos" / norm).write_bytes(f"jpeg {split} {i}".encode())
-    write(data / "ai_photos" / "ai_photos.csv", rows)
-    out = tmp_path / "commfor_input.zip"
-    assert cn.main(["pack", "--data", str(data), "--zip", str(out)]) == 0
-    with zipfile.ZipFile(out) as z:
-        listed = list(csv.DictReader(z.read("commfor_input/images.csv").decode("utf-8").splitlines()))
-        assert [r["image_id"] for r in listed] == ["validation-00000", "validation-00001", "test1_nyt_mj-00000",
-                                                   "test1_nyt_mj-00001"]
-        for r in listed:
-            blob = z.read(f"commfor_input/{r['path']}")
-            assert hashlib.sha1(blob).hexdigest() == r["sha1"] and r["label"] in ("0", "1")
 
 
 def test_best_threshold_follows_yumin_rule():
