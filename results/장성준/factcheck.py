@@ -11,9 +11,12 @@
     python results/장성준/factcheck.py --set validation --limit 30  # 먼저 30개로 시험 (1달러 미만)
     python results/장성준/factcheck.py                              # 시험 글 1,660개 전체 (약 $40)
     python results/장성준/factcheck.py --report                     # 결과 표만 다시 보기
+    python results/장성준/factcheck.py --no-search --yes           # 웹 검색 없이 (비교 실험, 약 $0.5)
+    python results/장성준/factcheck.py --report --export results/장성준/factcheck_scores.csv  # 판정만 CSV로 (글 원문 빼고)
 
 결과 (data/ 폴더는 깃에 올라가지 않는다):
     data/factcheck/<모델>-<세트>.jsonl   글마다 판정, 확률, 이유, 검색어, 근거 링크, 비용
+    data/factcheck/<모델>-<세트>-nosearch.jsonl   --no-search로 돌린 결과
 중간에 멈춰도 다시 실행하면 끝난 글은 건너뛰고, 오류가 났던 글만 다시 한다.
 쓴 금액이 --budget(기본 $45)에 닿으면 새 글을 더 보내지 않는다.
 """
@@ -50,6 +53,11 @@ SOURCE = {"test1_nyt_mj": "NYT", "test2_bbc_dalle": "BBC", "test3_cnn_dalle": "C
           "test4_bbc_sdxl": "BBC", "test5_cnn_sdxl": "CNN", "validation": "NYT"}
 VERDICTS = ("TRUE", "FALSE", "INSUFFICIENT")
 VERDICT_KO = {"TRUE": "사실", "FALSE": "거짓", "INSUFFICIENT": "근거 부족"}
+ANSWER_FORMAT = (
+    "End your answer with exactly one line of JSON and nothing after it:\n"
+    '{"verdict": "TRUE" | "FALSE" | "INSUFFICIENT", "p_false": <probability from 0 to 1 that the caption is '
+    'false>, "reason": "<one short sentence about what you found>"}'
+)
 SYSTEM = (
     "You are a careful fact-checker for news photo captions.\n"
     "You will receive one caption. Decide whether what it states is factually accurate.\n\n"
@@ -63,10 +71,24 @@ SYSTEM = (
     "   INSUFFICIENT: you could not find enough evidence either way. Still give your best p_false.\n"
     "4. Judge only factual accuracy. Do not use writing style, or whether the text sounds machine-written, "
     "as evidence.\n\n"
-    "End your answer with exactly one line of JSON and nothing after it:\n"
-    '{"verdict": "TRUE" | "FALSE" | "INSUFFICIENT", "p_false": <probability from 0 to 1 that the caption is '
-    'false>, "reason": "<one short sentence about what you found>"}'
+    + ANSWER_FORMAT
 )
+# 웹 검색을 끈 비교 실험용: 같은 판정 기준을 Claude가 이미 아는 것만으로 적용한다.
+SYSTEM_NO_SEARCH = (
+    "You are a careful fact-checker for news photo captions.\n"
+    "You will receive one caption. Decide whether what it states is factually accurate.\n"
+    "You have no tools and no internet access. Rely only on what you already know.\n\n"
+    "How to check:\n"
+    "1. Recall what you know about the event: who, what action, where, when, numbers, and any added claims.\n"
+    "2. TRUE: what you know confirms the event and the caption's key details.\n"
+    "   FALSE: what you know shows the details are different (changed action, number, place, date or person, "
+    "or invented claims), or the described event appears not to have happened.\n"
+    "   INSUFFICIENT: you do not know enough either way. Still give your best p_false.\n"
+    "3. Judge only factual accuracy. Do not use writing style, or whether the text sounds machine-written, "
+    "as evidence.\n\n"
+    + ANSWER_FORMAT
+)
+SCORE_FIELDS = ["text_id", "source", "label_fake", "verdict", "p_false", "searches"]
 
 
 def norm(text: str) -> str:
@@ -234,15 +256,21 @@ def request_cost(model: str, usage) -> float:
             + out * price_out) / 1e6 + searches * SEARCH_PRICE
 
 
-def check_caption(client, model: str, text: str, effort: str | None = None, max_turns: int = 3) -> dict:
-    """글 하나를 확인한다. 검색이 길어져 API가 잠시 멈추면(pause_turn) 받은 답을 그대로 돌려보내 이어 간다."""
+def check_caption(client, model: str, text: str, effort: str | None = None, max_turns: int = 3,
+                  search: bool = True) -> dict:
+    """글 하나를 확인한다. 검색이 길어져 API가 잠시 멈추면(pause_turn) 받은 답을 그대로 돌려보내 이어 간다.
+
+    search=False면 웹 검색 도구를 주지 않고, Claude가 이미 아는 것만으로 판정하게 한다.
+    """
     messages = [{"role": "user", "content": f"Caption: {text}"}]
     rec = {"queries": [], "urls": [], "citations": [], "search_errors": [], "searches": 0,
            "input_tokens": 0, "output_tokens": 0, "cost": 0.0, "calls": 0}
     answer = []
     for _ in range(max_turns):
-        kwargs = {"model": model, "max_tokens": 8000, "system": SYSTEM, "messages": messages,
-                  "tools": [{"type": "web_search_20250305", "name": "web_search", "max_uses": MAX_SEARCHES}]}
+        kwargs = {"model": model, "max_tokens": 8000, "system": SYSTEM if search else SYSTEM_NO_SEARCH,
+                  "messages": messages}
+        if search:
+            kwargs["tools"] = [{"type": "web_search_20250305", "name": "web_search", "max_uses": MAX_SEARCHES}]
         if effort:
             kwargs["output_config"] = {"effort": effort}
         resp = client.messages.create(**kwargs)
@@ -332,7 +360,7 @@ def spent_so_far(path: Path) -> float:
 
 
 def run(captions: list[dict], client, model: str, out_path: Path, budget: float, workers: int = 4,
-        effort: str | None = None, max_errors_in_a_row: int = 5) -> dict:
+        effort: str | None = None, max_errors_in_a_row: int = 5, search: bool = True) -> dict:
     """아직 안 한 글(또는 오류 난 글)만 확인한다. 쓴 금액이 budget에 닿으면 새 글을 보내지 않는다."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     done = load_records(out_path)
@@ -343,11 +371,11 @@ def run(captions: list[dict], client, model: str, out_path: Path, budget: float,
 
     def work(c):
         try:
-            rec = check_caption(client, model, c["text"], effort)
+            rec = check_caption(client, model, c["text"], effort, search=search)
         except Exception as e:  # noqa: BLE001  (요청 실패는 기록해 두고 다음에 다시 한다)
             rec = {"error": f"{type(e).__name__}: {e}"[:300], "cost": 0.0}
         rec.update({"id": c["id"], "text": c["text"], "label_fake": c["label_fake"], "source": c["source"],
-                    "model": model, "effort": effort or "default",
+                    "model": model, "effort": effort or "default", "web_search": search,
                     "time": datetime.now(timezone.utc).isoformat(timespec="seconds")})
         with lock:
             with open(out_path, "a", encoding="utf-8") as f:
@@ -435,6 +463,19 @@ def report(records: list[dict], title: str, cost: float | None = None, searches:
     return "\n".join(lines)
 
 
+def export_scores(records: list[dict], path: Path) -> int:
+    """판정 결과를 글 id·출처·정답·판정·거짓일 확률·검색 횟수만 담은 CSV로 저장한다 (글 자체는 넣지 않는다)."""
+    ok = sorted((r for r in records if not r.get("error")), key=lambda r: (r["source"], r["id"]))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=SCORE_FIELDS)
+        writer.writeheader()
+        writer.writerows({"text_id": r["id"], "source": r["source"], "label_fake": r["label_fake"],
+                          "verdict": r["verdict"], "p_false": r["p_false"], "searches": r.get("searches", 0)}
+                         for r in ok)
+    return len(ok)
+
+
 def main(argv: list[str] | None = None, client=None, validation_rows=None) -> int:
     parser = argparse.ArgumentParser(description="가짜 글 판정 (Claude + 웹 검색)")
     parser.add_argument("--set", default="test", choices=["test", "validation", "cards"], dest="which",
@@ -450,10 +491,16 @@ def main(argv: list[str] | None = None, client=None, validation_rows=None) -> in
     parser.add_argument("--out", default=None, help="결과 파일 (기본: data/factcheck/<모델>-<세트>.jsonl)")
     parser.add_argument("--report", action="store_true", help="확인은 안 하고 결과 표만 보기")
     parser.add_argument("--yes", action="store_true", help="비용 확인 질문 없이 바로 시작")
+    parser.add_argument("--no-search", action="store_true",
+                        help="웹 검색 없이 Claude가 아는 것만으로 판정 (비교 실험용, 결과 파일 이름 끝에 -nosearch)")
+    parser.add_argument("--export", default=None,
+                        help="판정 결과를 이 CSV로 저장 (글 id·출처·정답·판정·거짓일 확률·검색 횟수, 글 자체는 빼고)")
     args = parser.parse_args(argv)
 
     data = Path(args.data)
-    out = Path(args.out) if args.out else data / "factcheck" / f"{args.model}-{args.which}.jsonl"
+    search = not args.no_search
+    suffix = "" if search else "-nosearch"
+    out = Path(args.out) if args.out else data / "factcheck" / f"{args.model}-{args.which}{suffix}.jsonl"
     if args.which in ("test", "cards"):
         captions = load_test_captions(data) if args.which == "test" else load_card_captions(data)
         if args.limit:
@@ -461,14 +508,14 @@ def main(argv: list[str] | None = None, client=None, validation_rows=None) -> in
     else:
         captions = load_validation_captions(args.limit or 30, args.seed, validation_rows)
     which_ko = {"test": "시험 글", "validation": "validation 글", "cards": "카드에서 읽어낸 글"}[args.which]
-    title = f"가짜 글 판정 결과 ({args.model}, {which_ko})"
+    title = f"가짜 글 판정 결과 ({args.model}, {which_ko}{'' if search else ', 웹 검색 없이'})"
 
     if repair_unparsed(out):
         print("형식이 조금 어긋났던 답을 저장된 답으로 다시 읽었어요.")
     if not args.report:
         done = load_records(out)
         todo = [c for c in captions if c["id"] not in done or done[c["id"]].get("error")]
-        estimate = len(todo) * (MAX_SEARCHES * SEARCH_PRICE + 0.004)
+        estimate = len(todo) * ((MAX_SEARCHES * SEARCH_PRICE if search else 0) + 0.004)
         if len(todo) > 50 and not args.yes:
             try:
                 answer = input(f"글 {len(todo)}개를 확인해요. 최대 약 ${estimate:.0f}가 들 수 있어요 "
@@ -481,7 +528,7 @@ def main(argv: list[str] | None = None, client=None, validation_rows=None) -> in
         if client is None:
             import anthropic
             client = anthropic.Anthropic(max_retries=6)  # 키는 ANTHROPIC_API_KEY 환경 변수에서 읽는다
-        run(captions, client, args.model, out, args.budget, args.workers, args.effort)
+        run(captions, client, args.model, out, args.budget, args.workers, args.effort, search=search)
 
     wanted = {c["id"] for c in captions}
     records = [r for r in load_records(out).values() if r["id"] in wanted]
@@ -495,6 +542,9 @@ def main(argv: list[str] | None = None, client=None, validation_rows=None) -> in
     print(text)
     out.with_suffix(".md").write_text(text, encoding="utf-8")
     print(f"결과: {out} / 표: {out.with_suffix('.md')}")
+    if args.export:
+        n = export_scores(records, Path(args.export))
+        print(f"판정 {n}개를 {args.export}에 저장했어요.")
     return 0
 
 

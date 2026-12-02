@@ -404,11 +404,13 @@ python results/장성준/final_verdict.py           # 최종 판정
 | `match_clip.py` | 글이 사진과 맞는지 판정 |
 | `ocr_cards.py` | 카드 글자 읽기 |
 | `final_verdict.py` | 세 판정을 합친 최종 판정 |
+| `unified_eval.py` | 통일 평가 세트에서 Exp 1–4 (사진·글·맥락 모듈을 팀 공통 아키텍처로 합친 판정) |
 | `edit_strength.py` | 편집 강도 실험 (편집을 한 가지씩 세게 해서 사진 판정) |
 | `yolo_crop.py` | YOLO로 카드에서 사진 위치를 찾아 사진 판정 |
 | `score_cards.py` | 사진 판정 채점 (어떤 판정 도구든 점수 파일만 있으면) |
 | `scores.csv` | 사진 판정 점수 (원본·카드·잘라낸 사진마다 AI일 확률) |
 | `factcheck_scores.csv` | 글 판정 결과 (글마다 판정, 거짓일 확률) |
+| `factcheck_nosearch_scores.csv` | 글 판정 결과 (웹 검색 없이, Exp 3용) |
 | `factcheck_card_scores.csv` | 카드 글 판정 결과 (카드마다 원래 글·읽어낸 글의 거짓일 확률) |
 | `match_scores.csv` | 글-사진 짝 판정 점수 (문항마다 안 맞을 확률, CLIP 유사도) |
 | `final_scores.csv` | 최종 판정 결과 (카드마다 정답, 원본·카드 판정, 세 확률) |

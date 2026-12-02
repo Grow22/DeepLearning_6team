@@ -218,3 +218,58 @@ def test_card_captions_and_card_report(tmp_path):
     table = fc.card_report(tmp_path, fc.MODEL)
     assert "| **전체** | 4 | 100.0% | 50.0% | -50.0%p |" in table  # 잘린 거짓 글 2장을 놓침
     assert "| 잘림 | 2 | 100.0% | 0.0% | -100.0%p |" in table and "| 읽기 실수 | 1 | 100.0% | 100.0% | +0.0%p |" in table
+
+
+def plain(texts, inp=400, out=300):
+    """웹 검색 없이 답만 한 Message."""
+    return anthropic.types.Message.model_validate({
+        "id": "msg", "type": "message", "role": "assistant", "model": fc.MODEL,
+        "content": [{"type": "text", "text": t, "citations": None} for t in texts],
+        "stop_reason": "end_turn", "stop_sequence": None,
+        "usage": {"input_tokens": inp, "output_tokens": out, "cache_creation_input_tokens": 0,
+                  "cache_read_input_tokens": 0, "server_tool_use": None}})
+
+
+def test_check_caption_without_search_sends_no_tools():
+    client = FakeClient(lambda kw: plain(["From what I know.", verdict("FALSE", 0.7)]))
+    rec = fc.check_caption(client, fc.MODEL, "A caption.", search=False)
+    sent = client.calls[0]
+    assert "tools" not in sent and sent["system"] == fc.SYSTEM_NO_SEARCH
+    assert "web search" not in fc.SYSTEM_NO_SEARCH.lower() and "p_false" in fc.SYSTEM_NO_SEARCH
+    assert (rec["verdict"], rec["p_false"], rec["searches"]) == ("FALSE", 0.7, 0)
+    assert rec["cost"] == pytest.approx((400 * 0.10 + 300 * 0.50) / 1e6)
+
+
+def test_main_without_search_writes_its_own_file(tmp_path):
+    rows = [{"item_id": f"c{i}", "split": "test1_nyt_mj", "image_path": "x.jpg", "text": f"Caption number {i}.",
+             "is_ai": 0, "text_fake": i % 2} for i in range(6)]
+    write_cross(tmp_path / "ai_photos" / "cross_test.csv", rows)
+
+    def no_search(kwargs):
+        i = int(kwargs["messages"][0]["content"].split()[-1].rstrip("."))
+        return plain([verdict("FALSE", 0.8) if i % 2 else verdict("TRUE", 0.2)])
+    client = FakeClient(no_search)
+    assert fc.main(["--data", str(tmp_path), "--yes", "--no-search"], client=client) == 0
+    assert len(client.calls) == 6 and not any("tools" in kw for kw in client.calls)
+    out = tmp_path / "factcheck" / f"{fc.MODEL}-test-nosearch.jsonl"
+    assert out.exists() and not (tmp_path / "factcheck" / f"{fc.MODEL}-test.jsonl").exists()
+    table = out.with_suffix(".md").read_text(encoding="utf-8")
+    assert "웹 검색 없이" in table and "| **전체** | 6 | 100.0% |" in table
+
+
+def test_export_scores_keeps_ids_not_text(tmp_path):
+    rows = [{"item_id": f"c{i}", "split": "test1_nyt_mj" if i < 2 else "test2_bbc_dalle", "image_path": "x.jpg",
+             "text": f"Caption number {i}.", "is_ai": 0, "text_fake": i % 2} for i in range(4)]
+    write_cross(tmp_path / "ai_photos" / "cross_test.csv", rows)
+    client = FakeClient(by_label)
+    fc.main(["--data", str(tmp_path), "--yes"], client=client)
+    out = tmp_path / "scores.csv"
+    assert fc.main(["--data", str(tmp_path), "--report", "--export", str(out)], client=client) == 0
+    with open(out, newline="", encoding="utf-8") as f:
+        got = list(csv.DictReader(f))
+    assert list(got[0]) == ["text_id", "source", "label_fake", "verdict", "p_false", "searches"]
+    ids = {i: fc.text_id(f"Caption number {i}.") for i in range(4)}  # 출처, 글 id 순서 (저장소 파일과 같은 순서)
+    assert [r["text_id"] for r in got] == sorted(ids[i] for i in (2, 3)) + sorted(ids[i] for i in (0, 1))
+    assert {(r["label_fake"], r["verdict"], r["p_false"], r["searches"]) for r in got} == \
+        {("0", "TRUE", "0.1", "2"), ("1", "FALSE", "0.9", "2")}
+    assert "Caption" not in out.read_text(encoding="utf-8")  # 글 자체는 넣지 않음

@@ -1,0 +1,12 @@
+{
+  "model": "Xenova/clip-vit-large-patch14",
+  "rule": "cosine < threshold → MISMATCH (사진·글 둘 다 진짜일 때만 적용)",
+  "threshold": 0.218,
+  "val_accuracy": 0.8545221843003413,
+  "val_items": 2344,
+  "val_match_mean_cosine": 0.26977119327812066,
+  "val_mismatch_mean_cosine": 0.15165909958618723,
+  "image_threshold_univfd": 0.58,
+  "text_threshold": 0.5,
+  "test_items": 6250
+}
