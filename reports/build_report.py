@@ -169,6 +169,104 @@ def detector_table(ours: dict, qwen: dict | None) -> str:
 
 
 # ---------------------------------------------------------------------------
+# 통일 평가 세트 (Exp 1–4, results/장성준/unified_eval.py의 문항별 판정)
+# ---------------------------------------------------------------------------
+UNIFIED_TYPES = ["TT", "TT_x", "TF", "FT", "FF"]
+UNIFIED_TYPE_NAMES = {"TT": "TT 정상", "TT_x": "TT_x 맥락 불일치", "TF": "TF 거짓 글", "FT": "FT AI 사진", "FF": "FF 둘 다 가짜"}
+UNIFIED_EXPS = {"exp1": ("Exp 1", "사진 UnivFD + 글 Claude(웹 검색), 맥락 모듈 없음"),
+                "exp2": ("**Exp 2**", "Exp 1 + 맥락 CLIP (메인)"),
+                "exp3": ("Exp 3", "Exp 2에서 웹 검색만 뺌"),
+                "exp4": ("Exp 4", "Exp 2에서 사진 판별만 CommFor로 바꿈")}
+# (머리글, 지표 이름). 실험 계획 PDF의 지표(Accuracy, False Precision·Recall·F1) + 불균형을 보는 지표 2개
+UNIFIED_COLS = [("Accuracy", "Accuracy"), ("False Precision", "Precision"), ("False Recall", "Recall"), ("False F1", "F1"),
+                ("Balanced Acc.", "Balanced Accuracy"), ("FPR (정상 오탐률)", "FPR")]
+
+
+def read_baseline(path: Path, col: str, ids: set) -> dict:
+    """팀 공통 Baseline(Qwen) 예측 → {item_id: TRUE/FALSE}. 통일 시험 세트와 문항이 똑같아야 한다."""
+    rows = read_csv(path)
+    got = {r["item_id"]: str(r.get(col, "")).strip().upper() for r in rows}
+    if set(got) != ids:
+        raise SystemExit(f"Baseline 파일의 문항이 통일 시험 세트와 달라요 ({len(got):,}개 vs {len(ids):,}개).")
+    bad = sorted({v for v in got.values() if v not in ("TRUE", "FALSE")})
+    if bad:
+        raise SystemExit(f"Baseline 파일의 {col} 값은 TRUE/FALSE여야 해요 (예: {bad[0]!r}).")
+    return got
+
+
+def unified_summary(rows: list[dict], baseline: dict | None = None) -> dict:
+    """실험(+Baseline, Always FALSE)마다 지표와 종류별 정확도. Positive = FALSE."""
+    preds = {e: [r[e] for r in rows] for e in UNIFIED_EXPS}
+    if baseline:
+        preds["baseline"] = [baseline[r["item_id"]] for r in rows]
+    preds["always_false"] = ["FALSE"] * len(rows)
+    truth = [r["label"] == "FALSE" for r in rows]
+    metrics = {k: binary_metrics(truth, [p == "FALSE" for p in v]) for k, v in preds.items()}
+    types = {}
+    for k, v in preds.items():
+        types[k] = {}
+        for t in UNIFIED_TYPES:
+            sel = [p == r["label"] for p, r in zip(v, rows) if r["type"] == t]
+            types[k][t] = sum(sel) / len(sel) if sel else 0.0
+    return {"metrics": metrics, "types": types}
+
+
+def unified_table(summary: dict) -> str:
+    """Exp 1–4 → (Qwen Baseline) → Always FALSE. Baseline이 있으면 False F1 차이 칸을 붙인다."""
+    m = summary["metrics"]
+    has_base = "baseline" in m
+    header = ["실험", "구성", *(h for h, _ in UNIFIED_COLS)] + (["Baseline 대비 (False F1)"] if has_base else [])
+    names = [(k, *UNIFIED_EXPS[k]) for k in UNIFIED_EXPS]
+    if has_base:
+        names.append(("baseline", "Qwen Baseline", "Qwen3-VL-2B에 사진과 글을 함께 넣어 판정 (팀 공통)"))
+    names.append(("always_false", "Always FALSE", "모든 문항을 FALSE로 (기준선)"))
+    rows = []
+    for key, name, desc in names:
+        row = [name, desc, *(pct(m[key][k]) for _, k in UNIFIED_COLS)]
+        if has_base:
+            row.append("기준" if key == "baseline" else f"{(m[key]['F1'] - m['baseline']['F1']) * 100:+.2f}%p")
+        rows.append(row)
+    return md_table(header, rows, "|".join(["---", "---"] + ["---:"] * (len(header) - 2)))
+
+
+def context_split_stats(rows: list[dict], threshold: float) -> dict:
+    """분할마다 정상 짝(TT) 중 맥락 유사도가 기준값보다 낮은(안 맞는다고 볼) 비율."""
+    out = {}
+    for s in sorted({r["split"] for r in rows if r["type"] == "TT"}):
+        sel = [float(r["cosine"]) < threshold for r in rows if r["type"] == "TT" and r["split"] == s]
+        out[s] = sum(sel) / len(sel)
+    return out
+
+
+def claims_unified(summary: dict, split: dict) -> list[tuple[str, bool]]:
+    """README '핵심 결과'의 통일 평가 세트 문장이 말하는 방향이 실제 결과와 맞는지 확인한다."""
+    m, t = summary["metrics"], summary["types"]
+    exps = list(UNIFIED_EXPS)
+    others = [v for s, v in split.items() if not s.startswith("test1")]
+    return [
+        ("통일 세트에서 Exp 2의 Accuracy·False F1이 Always FALSE보다 높다",
+         m["exp2"]["Accuracy"] > m["always_false"]["Accuracy"] and m["exp2"]["F1"] > m["always_false"]["F1"]),
+        ("맥락 모듈을 넣으면(Exp 1→2) TT_x 정확도는 오르고 TT 정확도는 내린다",
+         t["exp2"]["TT_x"] > t["exp1"]["TT_x"] and t["exp2"]["TT"] < t["exp1"]["TT"]),
+        ("BBC·CNN 정상 짝은 NYT보다 맥락 기준값 아래로 더 많이 떨어진다",
+         bool(others) and split.get("test1_nyt_mj", 1.0) < min(others)),
+        ("웹 검색을 빼면(Exp 3) 거짓 글 정확도와 Accuracy가 떨어진다",
+         t["exp3"]["TF"] < t["exp2"]["TF"] and m["exp3"]["Accuracy"] < m["exp2"]["Accuracy"]),
+        ("Exp 4가 Exp 1–4 중 Balanced Accuracy가 가장 높고 FPR이 가장 낮다",
+         m["exp4"]["Balanced Accuracy"] == max(m[e]["Balanced Accuracy"] for e in exps)
+         and m["exp4"]["FPR"] == min(m[e]["FPR"] for e in exps)),
+    ]
+
+
+def unified_type_table(summary: dict) -> str:
+    """종류별 정확도 (정답을 맞힌 비율)."""
+    keys = list(UNIFIED_EXPS) + (["baseline"] if "baseline" in summary["types"] else [])
+    names = {k: UNIFIED_EXPS[k][0] for k in UNIFIED_EXPS} | {"baseline": "Qwen Baseline"}
+    return md_table(["실험", *(UNIFIED_TYPE_NAMES[t] for t in UNIFIED_TYPES)],
+                    [[names[k], *(pct(summary["types"][k][t]) for t in UNIFIED_TYPES)] for k in keys])
+
+
+# ---------------------------------------------------------------------------
 # 그림
 # ---------------------------------------------------------------------------
 def setup_plot():
@@ -310,6 +408,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--original-scores", default=str(REPO_ROOT / "results" / "장성준" / "scores.csv"),
                         help="원본 사진 UnivFD 점수 (비교용)")
     parser.add_argument("--qwen", default=None, help="팀원 Qwen 예측 final_predictions.csv (있으면 비교 표·그림 추가)")
+    parser.add_argument("--unified", default=str(REPORTS / "data" / "unified_predictions.csv"),
+                        help="통일 평가 세트 문항별 판정 (results/장성준/unified_eval.py 결과)")
+    parser.add_argument("--baseline", default=None,
+                        help="팀 공통 Qwen Baseline의 통일 평가 세트 예측 CSV (item_id + 예측 칸). 있으면 표에 Baseline 줄과 차이 칸 추가")
+    parser.add_argument("--baseline-col", default="prediction", help="Baseline 파일에서 TRUE/FALSE 예측이 든 칸 이름")
     parser.add_argument("--template", default=str(REPORTS / "README_template.md"))
     parser.add_argument("--readme", default=str(REPO_ROOT / "README.md"))
     parser.add_argument("--reports", default=str(REPORTS))
@@ -357,11 +460,30 @@ def main(argv: list[str] | None = None) -> int:
             writer.writerow([t, i, len(sel), sum(r["final_prediction"] == r["final_truth"] for r in sel), round(cases[(t, i)], 6)])
     figures = plot_all(reports / "figures", items)
 
+    # 통일 평가 세트 (Exp 1–4)
+    unified_path = Path(args.unified)
+    if not unified_path.exists():
+        raise SystemExit(f"통일 평가 세트 판정이 없어요 ({unified_path}). python results/장성준/unified_eval.py 를 먼저 실행해 주세요.")
+    unified = read_csv(unified_path)
+    ctx = json.loads((unified_path.parent / "unified_context.json").read_text(encoding="utf-8"))
+    baseline = read_baseline(Path(args.baseline), args.baseline_col, {r["item_id"] for r in unified}) if args.baseline else None
+    usum = unified_summary(unified, baseline)
+    ctx_split = context_split_stats(unified, ctx["threshold"])
+    with open(out / "unified_metrics.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=METRIC_FIELDS)
+        writer.writeheader()
+        writer.writerows({"Model": k, **{n: (round(v, 6) if isinstance(v, float) else v) for n, v in m.items()}}
+                         for k, m in usum["metrics"].items())
+    with open(out / "unified_type_accuracy.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["model", *UNIFIED_TYPES])
+        writer.writerows([k, *(round(acc[t], 6) for t in UNIFIED_TYPES)] for k, acc in usum["types"].items())
+
     shares = shares_of(items)
-    failed = [c for c, ok in claims_of(ours, splits, shares, qwen) if not ok]
+    failed = [c for c, ok in claims_of(ours, splits, shares, qwen) + claims_unified(usum, ctx_split) if not ok]
     if failed:
         raise SystemExit("보고서 문장이 결과와 맞지 않아요. reports/README_template.md를 고쳐 주세요:\n  - " + "\n  - ".join(failed))
-    values = report_values(head, ours, splits, shares, qwen)
+    values = report_values(head, ours, splits, shares, qwen) | unified_values(usum, ctx, ctx_split)
     template = Path(args.template).read_text(encoding="utf-8")
     try:
         readme = render(template, values)
@@ -386,6 +508,28 @@ def report_values(head, ours, splits, shares, qwen) -> dict:
     if qwen:
         for t in ("text", "image"):
             v[f"qwen_{t}_best_acc"] = pct(max(m["Accuracy"] for m in qwen[t].values()))
+    return v
+
+
+def unified_values(usum: dict, ctx: dict, ctx_split: dict) -> dict:
+    """README 틀의 통일 평가 세트 자리: 표, 실험별 지표(u_<실험>_<지표>), 종류별 정확도(u_<실험>_<종류>), 맥락 모듈 값."""
+    v = {"table_unified": unified_table(usum), "table_unified_types": unified_type_table(usum),
+         "ctx_threshold": f"{ctx['threshold']:.3f}", "ctx_val_accuracy": pct(ctx["val_accuracy"]),
+         "ctx_val_items": num(ctx["val_items"]), "ctx_tt_below_nyt": pct(ctx_split["test1_nyt_mj"]),
+         "baseline_note": ("Baseline 대비 칸은 각 줄의 False F1에서 Qwen Baseline의 False F1을 뺀 값이다."
+                           if "baseline" in usum["metrics"] else
+                           "팀 공통 Qwen Baseline은 결과가 올라오면 `--baseline`으로 넣는다. "
+                           "표에 Baseline 줄과 \"Baseline 대비 (False F1)\" 칸이 추가된다.")}
+    others = [x for s, x in ctx_split.items() if not s.startswith("test1")]
+    v["ctx_tt_below_low"], v["ctx_tt_below_high"] = pct(min(others)), pct(max(others))
+    keys = {"accuracy": "Accuracy", "precision": "Precision", "recall": "Recall", "f1": "F1",
+            "ba": "Balanced Accuracy", "fpr": "FPR"}
+    for name, m in usum["metrics"].items():
+        short = "af" if name == "always_false" else name
+        v.update({f"u_{short}_{k}": pct(m[key]) for k, key in keys.items()})
+    for name, acc in usum["types"].items():
+        short = "af" if name == "always_false" else name
+        v.update({f"u_{short}_{t.lower()}": pct(a) for t, a in acc.items()})
     return v
 
 

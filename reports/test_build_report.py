@@ -146,3 +146,127 @@ def test_render_fills_every_placeholder_and_refuses_unknown_ones():
     assert br.render("정확도 <<acc>>, 표\n<<table>>", {"acc": "80.0%", "table": "| a |"}) == "정확도 80.0%, 표\n| a |"
     with pytest.raises(KeyError):
         br.render("<<missing>>", {})
+
+
+# ---------------------------------------------------------------------------
+# 통일 평가 세트 (Exp 1–4)
+# ---------------------------------------------------------------------------
+def unified_rows():
+    """종류마다 2문항. Exp 1은 맥락 불일치(TT_x)를 놓치고, Exp 2–4는 잡는다. Exp 4는 정상 1개를 오탐."""
+    rows = []
+    for kind in br.UNIFIED_TYPES:
+        for k in range(2):
+            label = "TRUE" if kind == "TT" else "FALSE"
+            exp1 = "TRUE" if kind in ("TT", "TT_x") else "FALSE"
+            exp2 = "TRUE" if kind == "TT" else "FALSE"
+            exp4 = "FALSE" if (kind == "TT" and k == 0) else exp2
+            rows.append({"item_id": f"{kind}-{k}", "type": kind, "label": label,
+                         "exp1": exp1, "exp2": exp2, "exp3": exp2, "exp4": exp4})
+    return rows
+
+
+def test_unified_summary_counts_false_as_positive():
+    s = br.unified_summary(unified_rows())
+    assert list(s["metrics"]) == ["exp1", "exp2", "exp3", "exp4", "always_false"]
+    e1, e2, e4, af = (s["metrics"][k] for k in ("exp1", "exp2", "exp4", "always_false"))
+    assert e1["Accuracy"] == pytest.approx(0.8) and e1["Recall"] == pytest.approx(6 / 8)  # TT_x 2개를 놓침
+    assert e2["Accuracy"] == 1.0 and e2["F1"] == 1.0
+    assert e4["FPR"] == pytest.approx(0.5) and e4["Precision"] == pytest.approx(8 / 9)
+    assert af["Accuracy"] == pytest.approx(0.8) and af["Balanced Accuracy"] == pytest.approx(0.5)
+    assert s["types"]["exp1"] == {"TT": 1.0, "TT_x": 0.0, "TF": 1.0, "FT": 1.0, "FF": 1.0}
+    assert s["types"]["exp4"]["TT"] == pytest.approx(0.5)
+
+
+def test_unified_table_uses_pdf_metrics_and_adds_baseline_gap_only_when_given():
+    s = br.unified_summary(unified_rows())
+    table = br.unified_table(s)
+    header = table.splitlines()[0]
+    assert header == ("| 실험 | 구성 | Accuracy | False Precision | False Recall | False F1 | Balanced Acc. | "
+                      "FPR (정상 오탐률) |")
+    assert [r.split("|")[1].strip() for r in table.splitlines()[2:]] == [
+        "Exp 1", "**Exp 2**", "Exp 3", "Exp 4", "Always FALSE"]
+    baseline = {r["item_id"]: ("TRUE" if r["type"] in ("TT", "TT_x", "TF") else "FALSE") for r in unified_rows()}
+    s = br.unified_summary(unified_rows(), baseline)
+    table = br.unified_table(s)
+    assert table.splitlines()[0].endswith("| Baseline 대비 (False F1) |")
+    lines = table.splitlines()[2:]
+    assert lines[-2].split("|")[1].strip() == "Qwen Baseline" and lines[-2].rstrip(" |").endswith("기준")
+    gap = (s["metrics"]["exp2"]["F1"] - s["metrics"]["baseline"]["F1"]) * 100
+    assert lines[1].rstrip(" |").endswith(f"{gap:+.2f}%p")
+
+
+def test_unified_type_table_has_one_column_per_type():
+    table = br.unified_type_table(br.unified_summary(unified_rows()))
+    assert table.splitlines()[0] == ("| 실험 | TT 정상 | TT_x 맥락 불일치 | TF 거짓 글 | FT AI 사진 | FF 둘 다 가짜 |")
+    assert table.splitlines()[2] == "| Exp 1 | 100.00% | 0.00% | 100.00% | 100.00% | 100.00% |"
+
+
+def test_read_baseline_needs_the_same_items(tmp_path):
+    rows = unified_rows()
+    path = tmp_path / "baseline.csv"
+    write_csv(path, [{"item_id": r["item_id"], "prediction": "false"} for r in rows])
+    got = br.read_baseline(path, "prediction", {r["item_id"] for r in rows})
+    assert set(got.values()) == {"FALSE"} and len(got) == len(rows)
+    write_csv(path, [{"item_id": r["item_id"], "prediction": "FALSE"} for r in rows[:-1]])
+    with pytest.raises(SystemExit, match="문항"):
+        br.read_baseline(path, "prediction", {r["item_id"] for r in rows})
+    write_csv(path, [{"item_id": r["item_id"], "prediction": "MAYBE"} for r in rows])
+    with pytest.raises(SystemExit, match="TRUE/FALSE"):
+        br.read_baseline(path, "prediction", {r["item_id"] for r in rows})
+
+
+def test_context_split_stats_counts_true_pairs_below_threshold():
+    rows = [{"type": "TT", "split": "test1_nyt_mj", "cosine": "0.30"}, {"type": "TT", "split": "test1_nyt_mj", "cosine": "0.10"},
+            {"type": "TT", "split": "test2_bbc_dalle", "cosine": "0.10"}, {"type": "TT_x", "split": "test2_bbc_dalle", "cosine": "0.10"}]
+    assert br.context_split_stats(rows, 0.2) == {"test1_nyt_mj": 0.5, "test2_bbc_dalle": 1.0}  # TT만 센다
+
+
+def fake_unified():
+    """claims_unified가 보는 값만 채운 결과 (실제 결과와 같은 방향)."""
+    m = lambda acc, f1, ba, fpr: {"Accuracy": acc, "F1": f1, "Balanced Accuracy": ba, "FPR": fpr}  # noqa: E731
+    metrics = {"exp1": m(0.72, 0.82, 0.64, 0.49), "exp2": m(0.82, 0.895, 0.64, 0.67), "exp3": m(0.80, 0.88, 0.62, 0.68),
+               "exp4": m(0.83, 0.89, 0.72, 0.46), "always_false": m(0.80, 0.889, 0.5, 1.0)}
+    types = {"exp1": {"TT": 0.51, "TT_x": 0.48, "TF": 0.88}, "exp2": {"TT": 0.33, "TT_x": 0.94, "TF": 0.92},
+             "exp3": {"TT": 0.32, "TT_x": 0.93, "TF": 0.84}, "exp4": {"TT": 0.54, "TT_x": 0.90, "TF": 0.86}}
+    split = {"test1_nyt_mj": 0.13, "test2_bbc_dalle": 0.37, "test3_cnn_dalle": 0.42, "test4_bbc_sdxl": 0.36, "test5_cnn_sdxl": 0.43}
+    return {"metrics": metrics, "types": types}, split
+
+
+def test_unified_claims_hold_for_consistent_results():
+    assert [c for c, ok in br.claims_unified(*fake_unified()) if not ok] == []
+
+
+@pytest.mark.parametrize("break_it, flagged", [
+    (lambda s, sp: s["metrics"]["exp2"].update(F1=0.88), "Always FALSE"),
+    (lambda s, sp: s["types"]["exp2"].update(TT=0.60), "TT"),
+    (lambda s, sp: sp.update(test1_nyt_mj=0.50), "NYT"),
+    (lambda s, sp: s["types"]["exp3"].update(TF=0.95), "웹 검색"),
+    (lambda s, sp: s["metrics"]["exp2"].update(**{"Balanced Accuracy": 0.75}), "Exp 4"),
+])
+def test_each_unified_claim_catches_its_own_mistake(break_it, flagged):
+    s, split = fake_unified()
+    break_it(s, split)
+    broken = [c for c, ok in br.claims_unified(s, split) if not ok]
+    assert len(broken) == 1 and flagged in broken[0]
+
+
+def test_unified_values_fill_numbers_tables_and_context():
+    s = br.unified_summary(unified_rows())
+    ctx = {"threshold": 0.2184, "val_accuracy": 0.85, "val_items": 2344}
+    split = {"test1_nyt_mj": 0.13, "test2_bbc_dalle": 0.37, "test5_cnn_sdxl": 0.43}
+    v = br.unified_values(s, ctx, split)
+    assert (v["ctx_threshold"], v["ctx_val_accuracy"], v["ctx_val_items"]) == ("0.218", "85.00%", "2,344")
+    assert (v["ctx_tt_below_nyt"], v["ctx_tt_below_low"], v["ctx_tt_below_high"]) == ("13.00%", "37.00%", "43.00%")
+    assert v["u_exp2_accuracy"] == "100.00%" and v["u_af_f1"] == "88.89%" and v["u_af_ba"] == "50.00%"
+    assert v["u_exp1_tt_x"] == "0.00%" and v["u_exp4_tt"] == "50.00%"
+    assert v["table_unified"].startswith("| 실험 | 구성 |") and "TT_x 맥락 불일치" in v["table_unified_types"]
+
+
+def test_baseline_note_changes_once_baseline_is_given():
+    ctx = {"threshold": 0.2, "val_accuracy": 0.85, "val_items": 4}
+    split = {"test1_nyt_mj": 0.1, "test2_bbc_dalle": 0.4}
+    rows = unified_rows()
+    waiting = br.unified_values(br.unified_summary(rows), ctx, split)["baseline_note"]
+    assert "--baseline" in waiting
+    given = br.unified_values(br.unified_summary(rows, {r["item_id"]: "FALSE" for r in rows}), ctx, split)["baseline_note"]
+    assert "--baseline" not in given and "False F1" in given
