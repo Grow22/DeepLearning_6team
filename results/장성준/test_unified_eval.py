@@ -123,8 +123,8 @@ def test_main_end_to_end(tmp_path):
     data = make_data(tmp_path)
     out = tmp_path / "out"
     assert ue.main(["--data", str(data), "--commfor", str(tmp_path / "commfor.csv"), "--factcheck", str(tmp_path / "fc.csv"),
-                    "--factcheck-nosearch", str(tmp_path / "fc_nosearch.csv"), "--out", str(out)],
-                   text_encoder=fake_encoder) == 0
+                    "--factcheck-nosearch", str(tmp_path / "fc_nosearch.csv"), "--out", str(out),
+                    "--context-photos", "normalized"], text_encoder=fake_encoder) == 0
     with open(out / "unified_predictions.csv", newline="", encoding="utf-8") as f:
         rows = {r["item_id"]: r for r in csv.DictReader(f)}
     assert list(next(iter(rows.values()))) == ue.PRED_FIELDS and "caption" not in (out / "unified_predictions.csv").read_text()
@@ -139,6 +139,7 @@ def test_main_end_to_end(tmp_path):
     ctx = json.loads((out / "unified_context.json").read_text(encoding="utf-8"))
     assert ctx["val_accuracy"] == 1.0 and 0 < ctx["threshold"] <= 1 and ctx["val_items"] == 4  # TF는 빼고 고름
     assert (data / "unified_eval" / "text_features.npz").exists()  # 글 특징은 다시 쓰려고 저장
+    assert ctx["photos"] == "normalized"
 
 
 def test_missing_scores_stop_with_a_hint(tmp_path):
@@ -146,5 +147,50 @@ def test_missing_scores_stop_with_a_hint(tmp_path):
     write(tmp_path / "fc_nosearch.csv", ["text_id", "source", "label_fake", "verdict", "p_false", "searches"], [])
     with pytest.raises(SystemExit, match="factcheck"):
         ue.main(["--data", str(data), "--commfor", str(tmp_path / "commfor.csv"), "--factcheck", str(tmp_path / "fc.csv"),
-                 "--factcheck-nosearch", str(tmp_path / "fc_nosearch.csv"), "--out", str(tmp_path / "out")],
-                text_encoder=fake_encoder)
+                 "--factcheck-nosearch", str(tmp_path / "fc_nosearch.csv"), "--out", str(tmp_path / "out"),
+                 "--context-photos", "normalized"], text_encoder=fake_encoder)
+
+
+GRAYS = [40, 100, 160, 220]  # 사건 k의 원본 사진 = 회색 GRAYS[k] 단색
+
+
+def write_original_photos(data):
+    from PIL import Image
+    for split in SPLITS:
+        for i in range(8):
+            path = data / "ai_photos" / "images" / split / f"{i}.jpg"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            g = GRAYS[i % 4]
+            Image.new("RGB", (300, 200), (g, g, g)).save(path, format="PNG")  # 이름은 .jpg, 내용은 손실 없는 PNG
+
+
+class FakeImageModel:
+    """전처리된 사진 (N, 3, 224, 224)의 밝기로 사건을 알아내 그 칸만 1인 특징을 낸다 (fake_encoder와 같은 공간)."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, x):
+        import univfd
+        from PIL import Image
+        self.calls += 1
+        refs = [univfd.preprocess(Image.new("RGB", (8, 8), (g, g, g)))[0].mean() for g in GRAYS]
+        return np.stack([onehot(int(np.argmin([abs(v[0].mean() - r) for r in refs]))) for v in x])
+
+
+def test_main_with_original_photos_reads_photo_files(tmp_path):
+    data = make_data(tmp_path)
+    write_original_photos(data)
+    out, model = tmp_path / "out", FakeImageModel()
+    args = ["--data", str(data), "--commfor", str(tmp_path / "commfor.csv"), "--factcheck", str(tmp_path / "fc.csv"),
+            "--factcheck-nosearch", str(tmp_path / "fc_nosearch.csv"), "--out", str(out)]  # 기본값 = 원본 사진
+    assert ue.main(args, text_encoder=fake_encoder, image_model=model) == 0 and model.calls > 0
+    with open(out / "unified_predictions.csv", newline="", encoding="utf-8") as f:
+        rows = {r["item_id"]: r for r in csv.DictReader(f)}
+    assert rows["i-TTx"]["context"] == "MISMATCH" and rows["i-TT"]["context"] == "MATCH"
+    assert [rows["i-TTx"][e] for e in ("exp1", "exp2")] == ["TRUE", "FALSE"]
+    ctx = json.loads((out / "unified_context.json").read_text(encoding="utf-8"))
+    assert ctx["photos"] == "original" and ctx["val_accuracy"] == 1.0
+    assert (data / "unified_eval" / "features").exists()  # 원본 사진 특징은 따로 저장 (정규화 특징은 건드리지 않음)
+    calls = model.calls
+    assert ue.main(args, text_encoder=fake_encoder, image_model=model) == 0 and model.calls == calls  # 두 번째는 저장분 재사용

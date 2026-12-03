@@ -6,6 +6,8 @@
     모듈 1 사진  UnivFD (univfd_normalized.py) 또는 CommFor 384 (commfor_norm.py). 기준값은 둘 다 정규화 validation에서 고른 값
     모듈 2 글    Claude Haiku 5.5 판정 (factcheck.py). 거짓일 확률 0.5 이상이면 거짓. 웹 검색 있음/없음
     모듈 3 맥락  CLIP ViT-L/14 사진 특징과 글 특징의 코사인 유사도가 기준값보다 낮으면 안 맞음.
+                 사진은 원본을 쓴다 (정규화 사진은 가운데 256×256만 남아 글과 맞춰 볼 내용이 잘린다.
+                 정규화는 1단계에서 진짜·AI 사진의 형식 차이로 맞히는 것을 막으려는 것이라 3단계와는 상관없다).
                  기준값은 통일 validation의 TT(맞는 짝)와 TT_x(다른 사건의 사실 글) 문항에서 정확도가 가장 높은 값
 실험 (Exp 2와 하나씩만 다르게 해서 각 요소의 효과를 본다):
     Exp 1  UnivFD + Claude(웹 검색)                맥락 모듈 없음
@@ -23,6 +25,7 @@
     reports/data/unified_predictions.csv  문항마다 모듈 판정과 실험별 최종 판정 (글·사진 원문은 넣지 않음)
     reports/data/unified_context.json     맥락 모듈 기준값과 validation 성능
     data/unified_eval/text_features.npz   CLIP 글 특징 (다시 실행할 때 재사용, 깃에 올라가지 않음)
+    data/unified_eval/features/orig-*     원본 사진 CLIP 특징 (다시 실행할 때 재사용)
 """
 from __future__ import annotations
 
@@ -106,7 +109,20 @@ def require(items: list[dict], table: dict, key: str, name: str, hint: str) -> N
         raise SystemExit(f"{name}이 없는 문항이 {len(missing):,}개예요 (예: {missing[0]}). 먼저 {hint}")
 
 
-def main(argv: list[str] | None = None, text_encoder=None) -> int:
+def original_photo_features(items: list[dict], data: Path, image_model) -> dict[str, np.ndarray]:
+    """원본 사진의 CLIP 특징 (분할마다 data/unified_eval/features/orig-<분할>에 저장, 다시 실행하면 재사용)."""
+    import univfd
+    feats = {}
+    for split in sorted({r["split"] for r in items}):
+        paths = sorted({r["image_path"] for r in items if r["split"] == split})
+        ids = [next(r["image_id"] for r in items if r["image_path"] == p) for p in paths]
+        vecs = univfd.embed(f"orig-{split}", ids, lambda k, paths=paths: univfd.open_rgb(data / "ai_photos" / paths[k]),
+                            image_model, data / "unified_eval" / "features")
+        feats.update(zip(ids, vecs))
+    return feats
+
+
+def main(argv: list[str] | None = None, text_encoder=None, image_model=None) -> int:
     parser = argparse.ArgumentParser(description="통일 평가 세트에서 Exp 1–4 (사진·글·맥락 모듈)")
     parser.add_argument("--data", default=str(REPO_ROOT / "data"))
     parser.add_argument("--image-dir", default=None, help="univfd_normalized.py 결과 폴더 (기본: data/univfd_norm)")
@@ -116,6 +132,8 @@ def main(argv: list[str] | None = None, text_encoder=None) -> int:
     parser.add_argument("--factcheck-nosearch", default=str(HERE / "factcheck_nosearch_scores.csv"), help="글 판정 (검색 없이)")
     parser.add_argument("--out", default=str(REPO_ROOT / "reports" / "data"))
     parser.add_argument("--backend", default="auto", choices=["auto", "openvino", "onnxruntime"])
+    parser.add_argument("--context-photos", default="original", choices=["original", "normalized"],
+                        help="3단계 맥락에 넣을 사진 (기본: 원본. normalized는 univfd_normalized.py가 저장한 정규화 사진 특징)")
     args = parser.parse_args(argv)
 
     data, out = Path(args.data), Path(args.out)
@@ -147,14 +165,18 @@ def main(argv: list[str] | None = None, text_encoder=None) -> int:
     require(test, fact["nosearch"], "text_id", "글 판정(검색 없이)",
             "python results/장성준/factcheck.py --no-search 를 실행하고 --export 로 저장해 주세요.")
 
-    print("[1/3] CLIP 특징 (사진은 저장해 둔 것, 글은 새로 계산하거나 저장해 둔 것)", flush=True)
-    feats = {}
-    for split in sorted({r["split"] for r in test + val}):
-        feats.update(load_cached_features(image_dir / "features" / f"norm-{split}"))
-    require(test + val, feats, "image_id", "사진 특징", "python results/장성준/univfd_normalized.py 를 실행해 주세요.")
     import match_clip  # 글 특징: match_clip.py와 같은 CLIP 글 인코더·저장 방식
-    text_encoder = text_encoder or match_clip.load_text_encoder(args.backend)
     both = test + val
+    print(f"[1/3] CLIP 특징 (사진: {'원본' if args.context_photos == 'original' else '정규화'}, "
+          "새로 계산하거나 저장해 둔 것)", flush=True)
+    if args.context_photos == "original":
+        feats = original_photo_features(both, data, image_model or match_clip.LazyImageModel(args.backend))
+    else:
+        feats = {}
+        for split in sorted({r["split"] for r in both}):
+            feats.update(load_cached_features(image_dir / "features" / f"norm-{split}"))
+    require(both, feats, "image_id", "사진 특징", "python results/장성준/univfd_normalized.py 를 실행해 주세요.")
+    text_encoder = text_encoder or match_clip.load_text_encoder(args.backend)
     txt = match_clip.embed_texts([r["text"] for r in both], text_encoder, data / "unified_eval" / "text_features.npz")
     for r, c in zip(both, cosine(np.stack([feats[r["image_id"]] for r in both]), txt)):
         r["cosine"] = float(c)
@@ -189,7 +211,8 @@ def main(argv: list[str] | None = None, text_encoder=None) -> int:
                 "text_nosearch": "FALSE" if text_false["nosearch"][k] else "TRUE",
                 "cosine": f"{r['cosine']:.6f}", "context": "MISMATCH" if mismatch[k] else "MATCH",
                 **{e: "FALSE" if preds[e][k] else "TRUE" for e in EXPERIMENTS}})
-    info = {"model": CLIP_MODEL, "rule": "cosine < threshold → MISMATCH (사진·글 둘 다 진짜일 때만 적용)",
+    info = {"model": CLIP_MODEL, "photos": args.context_photos,
+            "rule": "cosine < threshold → MISMATCH (사진·글 둘 다 진짜일 때만 적용)",
             "threshold": threshold, "val_accuracy": val_acc, "val_items": len(sel),
             "val_match_mean_cosine": float(cos_val[~mism_val].mean()) if (~mism_val).any() else None,
             "val_mismatch_mean_cosine": float(cos_val[mism_val].mean()) if mism_val.any() else None,

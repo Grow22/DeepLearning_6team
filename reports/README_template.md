@@ -25,10 +25,10 @@
 | 1 사진 (Exp 4) | CommFor 384: Community Forensics 공개 가중치, 팀원 YuMin과 같은 모델·전처리 | 학습 없음, 기준값 <<cf_threshold>>(정규화 Validation <<cf_val_images>>장에서 선정, 정확도 <<cf_val_accuracy>>) |
 | 2 글 | Claude Haiku 5.5가 웹 검색(최대 2회)으로 원 기사를 찾아 대조 | 학습 없음, 거짓일 확률 0.5 이상이면 FALSE |
 | 2 글 (Exp 3) | 같은 질문을 웹 검색 없이 (Claude가 아는 것만으로) | 같음 |
-| 3 맥락 | CLIP ViT-L/14 사진·글 특징의 코사인 유사도가 기준값보다 낮으면 안 맞음 | 학습 없음, 기준값 <<ctx_threshold>>(통일 Validation의 TT·TT_x <<ctx_val_items>>문항에서 선정, 정확도 <<ctx_val_accuracy>>) |
+| 3 맥락 | CLIP ViT-L/14로 **원본 사진**과 글의 코사인 유사도를 재서 기준값보다 낮으면 안 맞음 | 학습 없음, 기준값 <<ctx_threshold>>(통일 Validation의 TT·TT_x <<ctx_val_items>>문항에서 선정, 정확도 <<ctx_val_accuracy>>) |
 | 최종 | 사진이 FAKE이거나 글이 FALSE이면 FALSE. 둘 다 진짜일 때만 맥락을 보고, 안 맞으면 FALSE | — |
 
-Exp 4의 CommFor 점수는 Colab GPU에서 다시 냈고 팀원 점수와 같게 나왔다. 팀원 기준값(0.0067)은 원본 사진 Validation에서 고른 값이라, UnivFD처럼 정규화 Validation에서 같은 방법으로 다시 골랐다.
+3단계에는 원본 사진을 썼다. 정규화는 1단계에서 진짜·AI 사진의 형식 차이로 맞히는 것을 막으려는 것이고, 정규화 사진은 가운데 256×256만 남아 글과 맞춰 볼 내용이 잘리기 때문이다(팀원 YuMin과 같은 조건). Exp 4의 CommFor 점수는 Colab GPU에서 다시 냈고 팀원 점수와 같게 나왔다. 팀원 기준값(0.0067)은 원본 사진 Validation에서 고른 값이라, UnivFD처럼 정규화 Validation에서 같은 방법으로 다시 골랐다.
 
 FALSE를 Positive로 계산했다. 통일 평가 세트는 TT(정상)·TT_x(다른 사건의 사실 글)·TF·FT·FF가 1,250문항씩이고, 교차 시험은 여기서 TT_x를 뺀 5,000문항이다. 텍스트 판별은 웹 검색 $34.42(약 41분), 검색 없이 $0.52(약 10분), 이미지 판별은 CPU 2코어에서 약 45분(무료) 걸렸다.
 

@@ -1,11 +1,12 @@
 {
   "model": "Xenova/clip-vit-large-patch14",
+  "photos": "original",
   "rule": "cosine < threshold → MISMATCH (사진·글 둘 다 진짜일 때만 적용)",
-  "threshold": 0.218,
-  "val_accuracy": 0.8545221843003413,
+  "threshold": 0.236,
+  "val_accuracy": 0.8877986348122867,
   "val_items": 2344,
-  "val_match_mean_cosine": 0.26977119327812066,
-  "val_mismatch_mean_cosine": 0.15165909958618723,
+  "val_match_mean_cosine": 0.2831109048156608,
+  "val_mismatch_mean_cosine": 0.15098291233065936,
   "image_threshold_univfd": 0.58,
   "text_threshold": 0.5,
   "test_items": 6250
