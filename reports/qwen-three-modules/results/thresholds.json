@@ -1,0 +1,1018 @@
+{
+  "fingerprint": "ea4569fc9e357b44e3b93eb2a6e1acd3c57746dcbd1649635c60da629d8938c5",
+  "selection": "balanced accuracy, then lower FPR",
+  "thresholds": {
+    "image": 0.37771281599998474,
+    "text": 0.3933559060096741,
+    "alignment": 0.8482193946838379
+  },
+  "validation_modules": {
+    "image": {
+      "positive_label": "FALSE",
+      "overall": {
+        "n": 2344,
+        "label_counts": {
+          "TRUE": 1172,
+          "FALSE": 1172
+        },
+        "prediction_counts": {
+          "TRUE": 2012,
+          "FALSE": 332,
+          "INVALID": 0
+        },
+        "accuracy": 0.5238907849829352,
+        "precision": 0.5843373493975904,
+        "recall": 0.16552901023890784,
+        "f1": 0.2579787234042553,
+        "fpr": 0.11774744027303755,
+        "fnr": 0.8344709897610921,
+        "fake_news_miss_rate_including_invalid": 0.8344709897610921,
+        "specificity": 0.8822525597269625,
+        "balanced_accuracy": 0.5238907849829352,
+        "invalid_prediction_rate": 0.0,
+        "status_counts": {
+          "ok": 2344
+        },
+        "confusion_matrix": {
+          "ground_truth_order": [
+            "TRUE",
+            "FALSE"
+          ],
+          "prediction_order": [
+            "TRUE",
+            "FALSE",
+            "INVALID"
+          ],
+          "counts": [
+            [
+              1034,
+              138,
+              0
+            ],
+            [
+              978,
+              194,
+              0
+            ]
+          ],
+          "binary_valid_predictions_counts": [
+            [
+              1034,
+              138
+            ],
+            [
+              978,
+              194
+            ]
+          ]
+        }
+      },
+      "by_category": {
+        "FF": {
+          "n": 579,
+          "label_counts": {
+            "TRUE": 0,
+            "FALSE": 579
+          },
+          "prediction_counts": {
+            "TRUE": 476,
+            "FALSE": 103,
+            "INVALID": 0
+          },
+          "accuracy": 0.17789291882556132,
+          "precision": 1.0,
+          "recall": 0.17789291882556132,
+          "f1": 0.3020527859237537,
+          "fpr": null,
+          "fnr": 0.8221070811744386,
+          "fake_news_miss_rate_including_invalid": 0.8221070811744386,
+          "specificity": null,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 579
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                476,
+                103,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                0,
+                0
+              ],
+              [
+                476,
+                103
+              ]
+            ]
+          }
+        },
+        "FT": {
+          "n": 593,
+          "label_counts": {
+            "TRUE": 0,
+            "FALSE": 593
+          },
+          "prediction_counts": {
+            "TRUE": 502,
+            "FALSE": 91,
+            "INVALID": 0
+          },
+          "accuracy": 0.15345699831365936,
+          "precision": 1.0,
+          "recall": 0.15345699831365936,
+          "f1": 0.26608187134502925,
+          "fpr": null,
+          "fnr": 0.8465430016863407,
+          "fake_news_miss_rate_including_invalid": 0.8465430016863407,
+          "specificity": null,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 593
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                502,
+                91,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                0,
+                0
+              ],
+              [
+                502,
+                91
+              ]
+            ]
+          }
+        },
+        "TT_x": {
+          "n": 1172,
+          "label_counts": {
+            "TRUE": 1172,
+            "FALSE": 0
+          },
+          "prediction_counts": {
+            "TRUE": 1034,
+            "FALSE": 138,
+            "INVALID": 0
+          },
+          "accuracy": 0.8822525597269625,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0,
+          "fpr": 0.11774744027303755,
+          "fnr": null,
+          "fake_news_miss_rate_including_invalid": null,
+          "specificity": 0.8822525597269625,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 1172
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                1034,
+                138,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                1034,
+                138
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      "by_split": {
+        "validation": {
+          "n": 2344,
+          "label_counts": {
+            "TRUE": 1172,
+            "FALSE": 1172
+          },
+          "prediction_counts": {
+            "TRUE": 2012,
+            "FALSE": 332,
+            "INVALID": 0
+          },
+          "accuracy": 0.5238907849829352,
+          "precision": 0.5843373493975904,
+          "recall": 0.16552901023890784,
+          "f1": 0.2579787234042553,
+          "fpr": 0.11774744027303755,
+          "fnr": 0.8344709897610921,
+          "fake_news_miss_rate_including_invalid": 0.8344709897610921,
+          "specificity": 0.8822525597269625,
+          "balanced_accuracy": 0.5238907849829352,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 2344
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                1034,
+                138,
+                0
+              ],
+              [
+                978,
+                194,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                1034,
+                138
+              ],
+              [
+                978,
+                194
+              ]
+            ]
+          }
+        }
+      },
+      "always_false_baseline": {
+        "n": 2344,
+        "label_counts": {
+          "TRUE": 1172,
+          "FALSE": 1172
+        },
+        "prediction_counts": {
+          "TRUE": 0,
+          "FALSE": 2344,
+          "INVALID": 0
+        },
+        "accuracy": 0.5,
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6666666666666666,
+        "fpr": 1.0,
+        "fnr": 0.0,
+        "fake_news_miss_rate_including_invalid": 0.0,
+        "specificity": 0.0,
+        "balanced_accuracy": 0.5,
+        "invalid_prediction_rate": 0.0,
+        "status_counts": {
+          "ok": 2344
+        },
+        "confusion_matrix": {
+          "ground_truth_order": [
+            "TRUE",
+            "FALSE"
+          ],
+          "prediction_order": [
+            "TRUE",
+            "FALSE",
+            "INVALID"
+          ],
+          "counts": [
+            [
+              0,
+              1172,
+              0
+            ],
+            [
+              0,
+              1172,
+              0
+            ]
+          ],
+          "binary_valid_predictions_counts": [
+            [
+              0,
+              1172
+            ],
+            [
+              0,
+              1172
+            ]
+          ]
+        }
+      }
+    },
+    "text": {
+      "positive_label": "FALSE",
+      "overall": {
+        "n": 2344,
+        "label_counts": {
+          "TRUE": 1172,
+          "FALSE": 1172
+        },
+        "prediction_counts": {
+          "TRUE": 1208,
+          "FALSE": 1136,
+          "INVALID": 0
+        },
+        "accuracy": 0.9325938566552902,
+        "precision": 0.9463028169014085,
+        "recall": 0.9172354948805461,
+        "f1": 0.9315424610051993,
+        "fpr": 0.05204778156996587,
+        "fnr": 0.08276450511945392,
+        "fake_news_miss_rate_including_invalid": 0.08276450511945392,
+        "specificity": 0.9479522184300341,
+        "balanced_accuracy": 0.93259385665529,
+        "invalid_prediction_rate": 0.0,
+        "status_counts": {
+          "ok": 2344
+        },
+        "confusion_matrix": {
+          "ground_truth_order": [
+            "TRUE",
+            "FALSE"
+          ],
+          "prediction_order": [
+            "TRUE",
+            "FALSE",
+            "INVALID"
+          ],
+          "counts": [
+            [
+              1111,
+              61,
+              0
+            ],
+            [
+              97,
+              1075,
+              0
+            ]
+          ],
+          "binary_valid_predictions_counts": [
+            [
+              1111,
+              61
+            ],
+            [
+              97,
+              1075
+            ]
+          ]
+        }
+      },
+      "by_category": {
+        "FF": {
+          "n": 580,
+          "label_counts": {
+            "TRUE": 0,
+            "FALSE": 580
+          },
+          "prediction_counts": {
+            "TRUE": 48,
+            "FALSE": 532,
+            "INVALID": 0
+          },
+          "accuracy": 0.9172413793103448,
+          "precision": 1.0,
+          "recall": 0.9172413793103448,
+          "f1": 0.9568345323741008,
+          "fpr": null,
+          "fnr": 0.08275862068965517,
+          "fake_news_miss_rate_including_invalid": 0.08275862068965517,
+          "specificity": null,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 580
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                48,
+                532,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                0,
+                0
+              ],
+              [
+                48,
+                532
+              ]
+            ]
+          }
+        },
+        "TF": {
+          "n": 592,
+          "label_counts": {
+            "TRUE": 0,
+            "FALSE": 592
+          },
+          "prediction_counts": {
+            "TRUE": 49,
+            "FALSE": 543,
+            "INVALID": 0
+          },
+          "accuracy": 0.9172297297297297,
+          "precision": 1.0,
+          "recall": 0.9172297297297297,
+          "f1": 0.9568281938325991,
+          "fpr": null,
+          "fnr": 0.08277027027027027,
+          "fake_news_miss_rate_including_invalid": 0.08277027027027027,
+          "specificity": null,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 592
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                49,
+                543,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                0,
+                0
+              ],
+              [
+                49,
+                543
+              ]
+            ]
+          }
+        },
+        "TT_x": {
+          "n": 1172,
+          "label_counts": {
+            "TRUE": 1172,
+            "FALSE": 0
+          },
+          "prediction_counts": {
+            "TRUE": 1111,
+            "FALSE": 61,
+            "INVALID": 0
+          },
+          "accuracy": 0.9479522184300341,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0,
+          "fpr": 0.05204778156996587,
+          "fnr": null,
+          "fake_news_miss_rate_including_invalid": null,
+          "specificity": 0.9479522184300341,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 1172
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                1111,
+                61,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                1111,
+                61
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      "by_split": {
+        "validation": {
+          "n": 2344,
+          "label_counts": {
+            "TRUE": 1172,
+            "FALSE": 1172
+          },
+          "prediction_counts": {
+            "TRUE": 1208,
+            "FALSE": 1136,
+            "INVALID": 0
+          },
+          "accuracy": 0.9325938566552902,
+          "precision": 0.9463028169014085,
+          "recall": 0.9172354948805461,
+          "f1": 0.9315424610051993,
+          "fpr": 0.05204778156996587,
+          "fnr": 0.08276450511945392,
+          "fake_news_miss_rate_including_invalid": 0.08276450511945392,
+          "specificity": 0.9479522184300341,
+          "balanced_accuracy": 0.93259385665529,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 2344
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                1111,
+                61,
+                0
+              ],
+              [
+                97,
+                1075,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                1111,
+                61
+              ],
+              [
+                97,
+                1075
+              ]
+            ]
+          }
+        }
+      },
+      "always_false_baseline": {
+        "n": 2344,
+        "label_counts": {
+          "TRUE": 1172,
+          "FALSE": 1172
+        },
+        "prediction_counts": {
+          "TRUE": 0,
+          "FALSE": 2344,
+          "INVALID": 0
+        },
+        "accuracy": 0.5,
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6666666666666666,
+        "fpr": 1.0,
+        "fnr": 0.0,
+        "fake_news_miss_rate_including_invalid": 0.0,
+        "specificity": 0.0,
+        "balanced_accuracy": 0.5,
+        "invalid_prediction_rate": 0.0,
+        "status_counts": {
+          "ok": 2344
+        },
+        "confusion_matrix": {
+          "ground_truth_order": [
+            "TRUE",
+            "FALSE"
+          ],
+          "prediction_order": [
+            "TRUE",
+            "FALSE",
+            "INVALID"
+          ],
+          "counts": [
+            [
+              0,
+              1172,
+              0
+            ],
+            [
+              0,
+              1172,
+              0
+            ]
+          ],
+          "binary_valid_predictions_counts": [
+            [
+              0,
+              1172
+            ],
+            [
+              0,
+              1172
+            ]
+          ]
+        }
+      }
+    },
+    "alignment": {
+      "positive_label": "FALSE",
+      "overall": {
+        "n": 2344,
+        "label_counts": {
+          "TRUE": 1172,
+          "FALSE": 1172
+        },
+        "prediction_counts": {
+          "TRUE": 1267,
+          "FALSE": 1077,
+          "INVALID": 0
+        },
+        "accuracy": 0.7973549488054608,
+        "precision": 0.8235840297121634,
+        "recall": 0.7568259385665529,
+        "f1": 0.7887950200088928,
+        "fpr": 0.1621160409556314,
+        "fnr": 0.2431740614334471,
+        "fake_news_miss_rate_including_invalid": 0.2431740614334471,
+        "specificity": 0.8378839590443686,
+        "balanced_accuracy": 0.7973549488054608,
+        "invalid_prediction_rate": 0.0,
+        "status_counts": {
+          "ok": 2344
+        },
+        "confusion_matrix": {
+          "ground_truth_order": [
+            "TRUE",
+            "FALSE"
+          ],
+          "prediction_order": [
+            "TRUE",
+            "FALSE",
+            "INVALID"
+          ],
+          "counts": [
+            [
+              982,
+              190,
+              0
+            ],
+            [
+              285,
+              887,
+              0
+            ]
+          ],
+          "binary_valid_predictions_counts": [
+            [
+              982,
+              190
+            ],
+            [
+              285,
+              887
+            ]
+          ]
+        }
+      },
+      "by_category": {
+        "TT": {
+          "n": 1172,
+          "label_counts": {
+            "TRUE": 1172,
+            "FALSE": 0
+          },
+          "prediction_counts": {
+            "TRUE": 982,
+            "FALSE": 190,
+            "INVALID": 0
+          },
+          "accuracy": 0.8378839590443686,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0,
+          "fpr": 0.1621160409556314,
+          "fnr": null,
+          "fake_news_miss_rate_including_invalid": null,
+          "specificity": 0.8378839590443686,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 1172
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                982,
+                190,
+                0
+              ],
+              [
+                0,
+                0,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                982,
+                190
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        },
+        "TT_x": {
+          "n": 1172,
+          "label_counts": {
+            "TRUE": 0,
+            "FALSE": 1172
+          },
+          "prediction_counts": {
+            "TRUE": 285,
+            "FALSE": 887,
+            "INVALID": 0
+          },
+          "accuracy": 0.7568259385665529,
+          "precision": 1.0,
+          "recall": 0.7568259385665529,
+          "f1": 0.861583292860612,
+          "fpr": null,
+          "fnr": 0.2431740614334471,
+          "fake_news_miss_rate_including_invalid": 0.2431740614334471,
+          "specificity": null,
+          "balanced_accuracy": null,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 1172
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                0,
+                0,
+                0
+              ],
+              [
+                285,
+                887,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                0,
+                0
+              ],
+              [
+                285,
+                887
+              ]
+            ]
+          }
+        }
+      },
+      "by_split": {
+        "validation": {
+          "n": 2344,
+          "label_counts": {
+            "TRUE": 1172,
+            "FALSE": 1172
+          },
+          "prediction_counts": {
+            "TRUE": 1267,
+            "FALSE": 1077,
+            "INVALID": 0
+          },
+          "accuracy": 0.7973549488054608,
+          "precision": 0.8235840297121634,
+          "recall": 0.7568259385665529,
+          "f1": 0.7887950200088928,
+          "fpr": 0.1621160409556314,
+          "fnr": 0.2431740614334471,
+          "fake_news_miss_rate_including_invalid": 0.2431740614334471,
+          "specificity": 0.8378839590443686,
+          "balanced_accuracy": 0.7973549488054608,
+          "invalid_prediction_rate": 0.0,
+          "status_counts": {
+            "ok": 2344
+          },
+          "confusion_matrix": {
+            "ground_truth_order": [
+              "TRUE",
+              "FALSE"
+            ],
+            "prediction_order": [
+              "TRUE",
+              "FALSE",
+              "INVALID"
+            ],
+            "counts": [
+              [
+                982,
+                190,
+                0
+              ],
+              [
+                285,
+                887,
+                0
+              ]
+            ],
+            "binary_valid_predictions_counts": [
+              [
+                982,
+                190
+              ],
+              [
+                285,
+                887
+              ]
+            ]
+          }
+        }
+      },
+      "always_false_baseline": {
+        "n": 2344,
+        "label_counts": {
+          "TRUE": 1172,
+          "FALSE": 1172
+        },
+        "prediction_counts": {
+          "TRUE": 0,
+          "FALSE": 2344,
+          "INVALID": 0
+        },
+        "accuracy": 0.5,
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6666666666666666,
+        "fpr": 1.0,
+        "fnr": 0.0,
+        "fake_news_miss_rate_including_invalid": 0.0,
+        "specificity": 0.0,
+        "balanced_accuracy": 0.5,
+        "invalid_prediction_rate": 0.0,
+        "status_counts": {
+          "ok": 2344
+        },
+        "confusion_matrix": {
+          "ground_truth_order": [
+            "TRUE",
+            "FALSE"
+          ],
+          "prediction_order": [
+            "TRUE",
+            "FALSE",
+            "INVALID"
+          ],
+          "counts": [
+            [
+              0,
+              1172,
+              0
+            ],
+            [
+              0,
+              1172,
+              0
+            ]
+          ],
+          "binary_valid_predictions_counts": [
+            [
+              0,
+              1172
+            ],
+            [
+              0,
+              1172
+            ]
+          ]
+        }
+      }
+    }
+  }
+}
