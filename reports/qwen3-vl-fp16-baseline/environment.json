@@ -1,0 +1,27 @@
+{
+  "python": "3.13.16 (main, Oct  1 2026, 15:40:24) [GCC 13.3.0]",
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "torch": "2.14.1+cu130",
+  "cuda": "13.0",
+  "cudnn": 92800,
+  "gpu": "Tesla T4",
+  "gpu_capability": [
+    7,
+    5
+  ],
+  "gpu_free_bytes_before_model": 15382413312,
+  "gpu_total_bytes": 15637086208,
+  "nvidia_smi": "Wed Dec  2 11:47:44 2026       \n+-----------------------------------------------------------------------------------------+\n| NVIDIA-SMI 580.82.07              Driver Version: 580.82.07      CUDA Version: 13.0     |\n+-----------------------------------------+------------------------+----------------------+\n| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |\n| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |\n|                                         |                        |               MIG M. |\n|=========================================+========================+======================|\n|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |\n| N/A   64C    P0             28W /   70W |     243MiB /  15360MiB |      0%      Default |\n|                                         |                        |                  N/A |\n+-----------------------------------------+------------------------+----------------------+\n\n+-----------------------------------------------------------------------------------------+\n| Processes:                                                                              |\n|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |\n|        ID   ID                                                               Usage      |\n|=========================================================================================|\n|    0   N/A  N/A             372      C   /usr/bin/python3                        120MiB |\n|    0   N/A  N/A            2983      C   ...n3vl_baseline/venv/bin/python        120MiB |\n+-----------------------------------------------------------------------------------------+\n",
+  "packages": {
+    "transformers": "4.57.6",
+    "huggingface_hub": "0.36.0",
+    "torchvision": "0.29.1+cu130",
+    "Pillow": "12.1.1",
+    "pyarrow": "23.0.1",
+    "matplotlib": "3.10.8",
+    "numpy": "2.4.6",
+    "tokenizers": "0.22.2",
+    "safetensors": "0.8.0",
+    "hf-xet": "1.8.0"
+  }
+}

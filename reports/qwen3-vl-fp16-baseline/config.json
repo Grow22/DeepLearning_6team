@@ -1,0 +1,35 @@
+{
+  "seed": 42,
+  "model": {
+    "id": "Qwen/Qwen3-VL-2B-Instruct",
+    "revision": "89644892e4d85e24eaac8bacfd4f463576704203",
+    "dtype": "float16",
+    "attention": "sdpa",
+    "device": "cuda:0"
+  },
+  "dataset": {
+    "repository": "https://github.com/Grow22/DeepLearning_6team.git",
+    "commit": "4a90f39fa7a867c7dd465c84ea4d59dd224eb25c",
+    "id": "anson-huang/mirage-news",
+    "revision": "b5a7e734850b4ec623ddee018a1d9e097fe248ef",
+    "manifest_sha256": "b998368bb6331565e6ea105bf1024d4ef259c2ffb4eddf46e173f5cdd58fdc0e",
+    "validation_split": "validation",
+    "test_splits": ["test1_nyt_mj", "test2_bbc_dalle", "test3_cnn_dalle", "test4_bbc_sdxl", "test5_cnn_sdxl"],
+    "train_split": "train",
+    "image_column": "normalized_path",
+    "image_preprocessing": "256x256 center crop with no resize, RGB JPEG quality 95, using the repository preparer",
+    "text_column": "text",
+    "ground_truth_column": "label",
+    "category_column": "type",
+    "positive_label": "FALSE",
+    "validation_smoke_per_category": 2,
+    "validation_stability_per_category": 20
+  },
+  "prompt": "Classify this news item using its image and accompanying text. Output TRUE only if the image is a real photograph, the text is factual, and the image and text refer to the same event. Output FALSE if the image is AI-generated, the text is fabricated, or the image and text refer to different events. Use only the provided image and text. Respond with exactly one word: TRUE or FALSE.\n\nNews text:\n{text}",
+  "generation": {"do_sample": false, "num_beams": 1, "max_new_tokens": 4, "use_cache": true},
+  "batch_size": 16,
+  "checkpoint_every_samples": 10,
+  "export_every_batches": 5,
+  "output_parsing": "Strip whitespace, uppercase, and accept only the exact tokens TRUE and FALSE.",
+  "invalid_policy": "Retain one row for every sample. Invalid outputs count as incorrect in accuracy and balanced accuracy. Confusion matrix includes an INVALID column. FPR and FNR count explicit wrong binary decisions over class support. Positive F1 counts invalid positives as missed detections."
+}
