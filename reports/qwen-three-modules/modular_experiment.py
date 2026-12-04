@@ -24,6 +24,8 @@ MODELS = {
 GEND_REVISION = "387a42266dd385fbe8f7626c5d3aa03eea3bfaab"
 FIELDS = {"image": "is_ai", "text": "text_fake", "alignment": "is_mismatch"}
 BATCH = {"image": 16, "text": 32, "alignment": 16}
+ALIGNMENT_IMAGE_COLUMN = "image_path"
+REUSABLE_SCORES = "reused_scores.sqlite"
 SEED = 42
 LOG = logging.getLogger("three_modules")
 
@@ -49,7 +51,7 @@ def score_key(module, row):
     if module == "image":
         return row["normalized_path"]
     text = digest(row["text"].encode())
-    return text if module == "text" else f"{row['normalized_path']}:{text}"
+    return text if module == "text" else f"{row[ALIGNMENT_IMAGE_COLUMN]}:{text}"
 
 
 def reference_rows(module, rows):
@@ -101,6 +103,48 @@ def database(path, fingerprint):
 
 def get_scores(conn, module, stage):
     return dict(conn.execute("SELECT key, score FROM scores WHERE module=? AND stage=?", (module, stage)))
+
+
+def reuse_image_text_scores(conn, path, samples, manifest_sha256):
+    if not path.is_file():
+        return None
+
+    with sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True) as source:
+        metadata = dict(source.execute("SELECT key, value FROM metadata"))
+        if metadata["manifest_sha256"] != manifest_sha256:
+            raise ValueError("The reused scores come from a different dataset manifest")
+        records = source.execute("SELECT module, stage, key, score FROM scores").fetchall()
+
+    expected = {
+        (module, stage, score_key(module, row))
+        for module in ("image", "text")
+        for stage, rows in samples.items()
+        for row in (reference_rows(module, rows) if stage == "validation" else rows)
+    }
+    if (len(records) != len(expected) or {tuple(row[:3]) for row in records} != expected
+            or any(not math.isfinite(value) or not 0 <= value <= 1 for *_, value in records)):
+        raise ValueError("The reused GenD and DeBERTa scores do not exactly cover this dataset")
+
+    with conn:
+        conn.executemany("INSERT OR IGNORE INTO scores VALUES (?, ?, ?, ?)", records)
+    for module in ("image", "text"):
+        for stage in samples:
+            expected_values = {key: value for owner, split, key, value in records
+                               if (owner, split) == (module, stage)}
+            if get_scores(conn, module, stage) != expected_values:
+                raise ValueError(f"Existing scores disagree with the reusable scores for {module}/{stage}")
+    LOG.info("Reused %s GenD and DeBERTa scores from %s", len(records), metadata["fingerprint"])
+    return {"modules": ["image", "text"], "source_fingerprint": metadata["fingerprint"],
+            "score_count": len(records)}
+
+
+def validate_alignment_paths(data, samples):
+    for rows in samples.values():
+        for row in rows:
+            path = Path(row[ALIGNMENT_IMAGE_COLUMN])
+            if (path.parent != Path("images") / row["split"] or path.stem != row["image_row"]
+                    or not (data / path).is_file()):
+                raise ValueError(f"Missing or incorrect original photo for {row['item_id']}")
 
 
 def fill_scores(conn, module, stage, rows, predict=None):
@@ -258,7 +302,7 @@ def alignment_model(data, torch):
     @torch.inference_mode()
     def predict(rows):
         inputs = processor(
-            images=[load_rgb(data / row["normalized_path"]) for row in rows],
+            images=[load_rgb(data / row[ALIGNMENT_IMAGE_COLUMN]) for row in rows],
             text=[row["text"] for row in rows], padding=True, truncation=True,
             max_length=128, return_tensors="pt",
         ).to("cuda")
@@ -319,6 +363,7 @@ def evaluate_test(root, rows, scores, thresholds, baseline_rows):
             **{key: row[key] for key in ("item_id", "split", "type", "image_row", "text_row", "is_ai",
                                         "text_fake", "is_mismatch")},
             "ground_truth": row["label"], "qwen_prediction": qwen["prediction"],
+            "alignment_image_path": row[ALIGNMENT_IMAGE_COLUMN],
             **{f"{module}_score": values[module] for module in FIELDS},
             **{f"{module}_flag": int(flagged[module]) for module in FIELDS},
             "first_rejecting_module": next((module for module in FIELDS if flagged[module]), ""),
@@ -346,7 +391,7 @@ def main():
     from importlib.metadata import version
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path("/content/qwen_modular"))
+    parser.add_argument("--root", type=Path, default=Path("/content/qwen_modular_original"))
     parser.add_argument("--inputs", type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument("--stage", choices=("validation", "test", "all"), default="all")
     args = parser.parse_args()
@@ -362,6 +407,9 @@ def main():
         config = json.loads((args.inputs / "config.json").read_bytes())
         input_files = (Path(__file__), args.inputs / "baseline.py", args.inputs / "config.json",
                        args.inputs / "baseline_predictions.csv", args.inputs / "modular_requirements.txt")
+        reused_scores = args.inputs / REUSABLE_SCORES
+        if reused_scores.is_file():
+            input_files += (reused_scores,)
         fingerprint = digest(b"".join(path.read_bytes() for path in input_files) +
                              json.dumps(environment, sort_keys=True).encode())
         write_json(root / "environment.json", environment)
@@ -374,6 +422,9 @@ def main():
 
 def run(root, args, conn, dataset, torch, fingerprint):
     data, samples = prepare(root, dataset)
+    validate_alignment_paths(data, samples)
+    reused_scores = reuse_image_text_scores(conn, args.inputs / REUSABLE_SCORES, samples,
+                                            dataset["manifest_sha256"])
     baseline_rows = reference_baseline(samples["test"], args.inputs / "baseline_predictions.csv")
     factories = {"image": lambda: image_model(root, data, torch),
                  "text": lambda: text_model(root, dataset, torch),
@@ -425,6 +476,8 @@ def run(root, args, conn, dataset, torch, fingerprint):
                 thresholds[module] = choose_threshold(pairs)
             calibration = {
                 "fingerprint": fingerprint, "selection": "balanced accuracy, then lower FPR",
+                "alignment_image_column": ALIGNMENT_IMAGE_COLUMN,
+                "reused_scores": reused_scores,
                 "thresholds": thresholds,
                 "validation_modules": {
                     module: module_metrics(module, samples["validation"], scores[module], thresholds[module])

@@ -1,10 +1,19 @@
 {
-  "fingerprint": "ea4569fc9e357b44e3b93eb2a6e1acd3c57746dcbd1649635c60da629d8938c5",
+  "fingerprint": "25501fe09720abe5e3d72b8d379a3d1492a99da3576b6763243d8d66c9b889af",
   "selection": "balanced accuracy, then lower FPR",
+  "alignment_image_column": "image_path",
+  "reused_scores": {
+    "modules": [
+      "image",
+      "text"
+    ],
+    "source_fingerprint": "ea4569fc9e357b44e3b93eb2a6e1acd3c57746dcbd1649635c60da629d8938c5",
+    "score_count": 8845
+  },
   "thresholds": {
     "image": 0.37771281599998474,
     "text": 0.3933559060096741,
-    "alignment": 0.8482193946838379
+    "alignment": 0.75743567943573
   },
   "validation_modules": {
     "image": {
@@ -726,19 +735,19 @@
           "FALSE": 1172
         },
         "prediction_counts": {
-          "TRUE": 1267,
-          "FALSE": 1077,
+          "TRUE": 1257,
+          "FALSE": 1087,
           "INVALID": 0
         },
-        "accuracy": 0.7973549488054608,
-        "precision": 0.8235840297121634,
-        "recall": 0.7568259385665529,
-        "f1": 0.7887950200088928,
-        "fpr": 0.1621160409556314,
-        "fnr": 0.2431740614334471,
-        "fake_news_miss_rate_including_invalid": 0.2431740614334471,
-        "specificity": 0.8378839590443686,
-        "balanced_accuracy": 0.7973549488054608,
+        "accuracy": 0.8348976109215017,
+        "precision": 0.8610855565777369,
+        "recall": 0.7986348122866894,
+        "f1": 0.8286852589641435,
+        "fpr": 0.128839590443686,
+        "fnr": 0.20136518771331058,
+        "fake_news_miss_rate_including_invalid": 0.20136518771331058,
+        "specificity": 0.871160409556314,
+        "balanced_accuracy": 0.8348976109215017,
         "invalid_prediction_rate": 0.0,
         "status_counts": {
           "ok": 2344
@@ -755,24 +764,24 @@
           ],
           "counts": [
             [
-              982,
-              190,
+              1021,
+              151,
               0
             ],
             [
-              285,
-              887,
+              236,
+              936,
               0
             ]
           ],
           "binary_valid_predictions_counts": [
             [
-              982,
-              190
+              1021,
+              151
             ],
             [
-              285,
-              887
+              236,
+              936
             ]
           ]
         }
@@ -785,18 +794,18 @@
             "FALSE": 0
           },
           "prediction_counts": {
-            "TRUE": 982,
-            "FALSE": 190,
+            "TRUE": 1021,
+            "FALSE": 151,
             "INVALID": 0
           },
-          "accuracy": 0.8378839590443686,
+          "accuracy": 0.871160409556314,
           "precision": 0.0,
           "recall": null,
           "f1": 0.0,
-          "fpr": 0.1621160409556314,
+          "fpr": 0.128839590443686,
           "fnr": null,
           "fake_news_miss_rate_including_invalid": null,
-          "specificity": 0.8378839590443686,
+          "specificity": 0.871160409556314,
           "balanced_accuracy": null,
           "invalid_prediction_rate": 0.0,
           "status_counts": {
@@ -814,8 +823,8 @@
             ],
             "counts": [
               [
-                982,
-                190,
+                1021,
+                151,
                 0
               ],
               [
@@ -826,8 +835,8 @@
             ],
             "binary_valid_predictions_counts": [
               [
-                982,
-                190
+                1021,
+                151
               ],
               [
                 0,
@@ -843,17 +852,17 @@
             "FALSE": 1172
           },
           "prediction_counts": {
-            "TRUE": 285,
-            "FALSE": 887,
+            "TRUE": 236,
+            "FALSE": 936,
             "INVALID": 0
           },
-          "accuracy": 0.7568259385665529,
+          "accuracy": 0.7986348122866894,
           "precision": 1.0,
-          "recall": 0.7568259385665529,
-          "f1": 0.861583292860612,
+          "recall": 0.7986348122866894,
+          "f1": 0.888045540796964,
           "fpr": null,
-          "fnr": 0.2431740614334471,
-          "fake_news_miss_rate_including_invalid": 0.2431740614334471,
+          "fnr": 0.20136518771331058,
+          "fake_news_miss_rate_including_invalid": 0.20136518771331058,
           "specificity": null,
           "balanced_accuracy": null,
           "invalid_prediction_rate": 0.0,
@@ -877,8 +886,8 @@
                 0
               ],
               [
-                285,
-                887,
+                236,
+                936,
                 0
               ]
             ],
@@ -888,8 +897,8 @@
                 0
               ],
               [
-                285,
-                887
+                236,
+                936
               ]
             ]
           }
@@ -903,19 +912,19 @@
             "FALSE": 1172
           },
           "prediction_counts": {
-            "TRUE": 1267,
-            "FALSE": 1077,
+            "TRUE": 1257,
+            "FALSE": 1087,
             "INVALID": 0
           },
-          "accuracy": 0.7973549488054608,
-          "precision": 0.8235840297121634,
-          "recall": 0.7568259385665529,
-          "f1": 0.7887950200088928,
-          "fpr": 0.1621160409556314,
-          "fnr": 0.2431740614334471,
-          "fake_news_miss_rate_including_invalid": 0.2431740614334471,
-          "specificity": 0.8378839590443686,
-          "balanced_accuracy": 0.7973549488054608,
+          "accuracy": 0.8348976109215017,
+          "precision": 0.8610855565777369,
+          "recall": 0.7986348122866894,
+          "f1": 0.8286852589641435,
+          "fpr": 0.128839590443686,
+          "fnr": 0.20136518771331058,
+          "fake_news_miss_rate_including_invalid": 0.20136518771331058,
+          "specificity": 0.871160409556314,
+          "balanced_accuracy": 0.8348976109215017,
           "invalid_prediction_rate": 0.0,
           "status_counts": {
             "ok": 2344
@@ -932,24 +941,24 @@
             ],
             "counts": [
               [
-                982,
-                190,
+                1021,
+                151,
                 0
               ],
               [
-                285,
-                887,
+                236,
+                936,
                 0
               ]
             ],
             "binary_valid_predictions_counts": [
               [
-                982,
-                190
+                1021,
+                151
               ],
               [
-                285,
-                887
+                236,
+                936
               ]
             ]
           }
