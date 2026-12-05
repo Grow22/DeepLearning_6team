@@ -1,0 +1,18 @@
+{
+  "model": "OwensLab/commfor-model-384 (numpy, commfor_numpy.py)",
+  "photos": "무늬가 가장 많은 256×256 조각 (가운데 60% 안, 16px 간격, 라플라시안), JPEG 95",
+  "threshold": 0.000292246973937,
+  "threshold_rule": "validation 정확도 최대, 점수 ≥ 기준값이면 AI (Exp 4·YuMin best_threshold와 같음)",
+  "val_accuracy": 0.7939419795221843,
+  "val_images": 2344,
+  "test_images": 2500,
+  "test_accuracy": 0.818,
+  "val_moved_share": 0.9547781569965871,
+  "test_moved_share": 0.9888,
+  "parity_with_exp4": {
+    "images": 20,
+    "max_abs_diff": 4.405256898043497e-06,
+    "max_rel_diff": 5.933588466431942e-05,
+    "rule": "|차이| ≤ 1e-06 + 0.001 × Exp 4 점수"
+  }
+}

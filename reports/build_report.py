@@ -169,14 +169,15 @@ def detector_table(ours: dict, qwen: dict | None) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 통일 평가 세트 (Exp 1–4, results/장성준/unified_eval.py의 문항별 판정)
+# 통일 평가 세트 (Exp 1–5, results/장성준/unified_eval.py의 문항별 판정)
 # ---------------------------------------------------------------------------
 UNIFIED_TYPES = ["TT", "TT_x", "TF", "FT", "FF"]
 UNIFIED_TYPE_NAMES = {"TT": "TT 정상", "TT_x": "TT_x 맥락 불일치", "TF": "TF 거짓 글", "FT": "FT AI 사진", "FF": "FF 둘 다 가짜"}
 UNIFIED_EXPS = {"exp1": ("Exp 1", "사진 UnivFD + 글 Claude(웹 검색), 맥락 모듈 없음"),
                 "exp2": ("**Exp 2**", "Exp 1 + 맥락 CLIP (메인)"),
                 "exp3": ("Exp 3", "Exp 2에서 웹 검색만 뺌"),
-                "exp4": ("Exp 4", "Exp 2에서 사진 판별만 CommFor로 바꿈")}
+                "exp4": ("Exp 4", "Exp 2에서 사진 판별만 CommFor로 바꿈"),
+                "exp5": ("Exp 5", "Exp 4에서 1단계 조각만 무늬가 가장 많은 곳으로 바꿈")}
 # (머리글, 지표 이름). 실험 계획 PDF의 지표(Accuracy, False Precision·Recall·F1) + 불균형을 보는 지표 2개
 UNIFIED_COLS = [("Accuracy", "Accuracy"), ("False Precision", "Precision"), ("False Recall", "Recall"), ("False F1", "F1"),
                 ("Balanced Acc.", "Balanced Accuracy"), ("FPR (정상 오탐률)", "FPR")]
@@ -212,7 +213,7 @@ def unified_summary(rows: list[dict], baseline: dict | None = None) -> dict:
 
 
 def unified_table(summary: dict) -> str:
-    """Exp 1–4 → (Qwen Baseline) → Always FALSE. Baseline이 있으면 False F1 차이 칸을 붙인다."""
+    """Exp 1–5 → (Qwen Baseline) → Always FALSE. Baseline이 있으면 False F1 차이 칸을 붙인다."""
     m = summary["metrics"]
     has_base = "baseline" in m
     header = ["실험", "구성", *(h for h, _ in UNIFIED_COLS)] + (["Baseline 대비 (False F1)"] if has_base else [])
@@ -241,7 +242,7 @@ def context_split_stats(rows: list[dict], threshold: float) -> dict:
 def claims_unified(summary: dict, split: dict) -> list[tuple[str, bool]]:
     """README '핵심 결과'의 통일 평가 세트 문장이 말하는 방향이 실제 결과와 맞는지 확인한다."""
     m, t = summary["metrics"], summary["types"]
-    exps = list(UNIFIED_EXPS)
+    exps = ["exp1", "exp2", "exp3", "exp4"]  # Exp 4 문장은 Exp 1–4 안에서의 비교 (Exp 5는 Exp 4를 바꾼 실험)
     others = [v for s, v in split.items() if not s.startswith("test1")]
     return [
         ("통일 세트에서 Exp 2의 Accuracy·False F1이 Always FALSE보다 높다",
@@ -256,7 +257,22 @@ def claims_unified(summary: dict, split: dict) -> list[tuple[str, bool]]:
          m["exp4"]["FPR"] < m["exp2"]["FPR"]
          and m["exp4"]["Accuracy"] == max(m[e]["Accuracy"] for e in exps)
          and m["exp4"]["Balanced Accuracy"] == max(m[e]["Balanced Accuracy"] for e in exps)),
+        ("1단계 조각만 무늬가 가장 많은 곳으로 바꾸면(Exp 4→5) FPR이 줄고 False F1·Balanced Accuracy가 오르며, "
+         "Exp 5의 Accuracy·False F1·Balanced Accuracy가 Exp 1–5 중 가장 높다",
+         m["exp5"]["FPR"] < m["exp4"]["FPR"] and m["exp5"]["F1"] > m["exp4"]["F1"]
+         and m["exp5"]["Balanced Accuracy"] > m["exp4"]["Balanced Accuracy"]
+         and all(m["exp5"][k] == max(m[e][k] for e in [*exps, "exp5"]) for k in ("Accuracy", "F1", "Balanced Accuracy"))),
     ]
+
+
+def mcnemar(rows: list[dict], a: str, b: str) -> tuple[int, int, float]:
+    """두 실험의 문항별 정오 비교: (a만 맞힌 수, b만 맞힌 수, 정확한 양측 McNemar p값)."""
+    from math import comb
+    only_a = sum(r[a] == r["label"] and r[b] != r["label"] for r in rows)
+    only_b = sum(r[b] == r["label"] and r[a] != r["label"] for r in rows)
+    n, k = only_a + only_b, min(only_a, only_b)
+    p = min(1.0, 2 * sum(comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+    return only_a, only_b, p
 
 
 def unified_type_table(summary: dict) -> str:
@@ -416,6 +432,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline-col", default="prediction", help="Baseline 파일에서 TRUE/FALSE 예측이 든 칸 이름")
     parser.add_argument("--commfor-info", default=str(REPO_ROOT / "results" / "장성준" / "commfor_norm_threshold.json"),
                         help="Exp 4 CommFor 기준값 정보 (results/장성준/commfor_norm.py threshold 결과)")
+    parser.add_argument("--texture-info", default=str(REPO_ROOT / "results" / "장성준" / "commfor_texture_threshold.json"),
+                        help="Exp 5 기준값 정보 (results/장성준/commfor_texture.py threshold 결과)")
     parser.add_argument("--template", default=str(REPORTS / "README_template.md"))
     parser.add_argument("--readme", default=str(REPO_ROOT / "README.md"))
     parser.add_argument("--reports", default=str(REPORTS))
@@ -463,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
             writer.writerow([t, i, len(sel), sum(r["final_prediction"] == r["final_truth"] for r in sel), round(cases[(t, i)], 6)])
     figures = plot_all(reports / "figures", items)
 
-    # 통일 평가 세트 (Exp 1–4)
+    # 통일 평가 세트 (Exp 1–5)
     unified_path = Path(args.unified)
     if not unified_path.exists():
         raise SystemExit(f"통일 평가 세트 판정이 없어요 ({unified_path}). python results/장성준/unified_eval.py 를 먼저 실행해 주세요.")
@@ -487,7 +505,11 @@ def main(argv: list[str] | None = None) -> int:
     if failed:
         raise SystemExit("보고서 문장이 결과와 맞지 않아요. reports/README_template.md를 고쳐 주세요:\n  - " + "\n  - ".join(failed))
     commfor_info = json.loads(Path(args.commfor_info).read_text(encoding="utf-8"))
-    values = report_values(head, ours, splits, shares, qwen) | unified_values(usum, ctx, ctx_split) | commfor_values(commfor_info)
+    texture_info = json.loads(Path(args.texture_info).read_text(encoding="utf-8"))
+    only4, only5, p45 = mcnemar(unified, "exp4", "exp5")
+    values = (report_values(head, ours, splits, shares, qwen) | unified_values(usum, ctx, ctx_split)
+              | commfor_values(commfor_info) | texture_values(texture_info)
+              | {"mc45_exp4_only": num(only4), "mc45_exp5_only": num(only5), "mc45_p": f"{p45:.3f}"})
     template = Path(args.template).read_text(encoding="utf-8")
     try:
         readme = render(template, values)
@@ -513,6 +535,13 @@ def report_values(head, ours, splits, shares, qwen) -> dict:
         for t in ("text", "image"):
             v[f"qwen_{t}_best_acc"] = pct(max(m["Accuracy"] for m in qwen[t].values()))
     return v
+
+
+def texture_values(info: dict) -> dict:
+    """README 틀의 Exp 5(무늬 조각) 기준값 자리 (results/장성준/commfor_texture_threshold.json)."""
+    return {"cft_threshold": f"{info['threshold']:.3g}", "cft_val_accuracy": pct(info["val_accuracy"]),
+            "cft_val_images": num(info["val_images"]), "cft_test_accuracy": pct(info["test_accuracy"]),
+            "cft_test_moved": pct(info["test_moved_share"])}
 
 
 def commfor_values(info: dict) -> dict:
