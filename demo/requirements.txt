@@ -1,0 +1,11 @@
+# 시연 프로그램 (Python 3.10 이상). GPU·torch 없이 노트북 CPU로 돌아가요.
+fastapi>=0.110
+uvicorn>=0.29
+numpy>=1.24
+pillow>=10.0
+onnxruntime>=1.17
+tokenizers>=0.15
+huggingface_hub>=0.23
+safetensors>=0.4
+anthropic>=0.40
+# 테스트할 때만: pytest, httpx

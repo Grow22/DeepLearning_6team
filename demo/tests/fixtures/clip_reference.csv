@@ -1,0 +1,11 @@
+item_id,type,cosine
+cross-test1_nyt_mj-0915,TT,0.293399
+ctx-test1_nyt_mj-0129,TT_x,0.101522
+cross-test2_bbc_dalle-0226,TT,0.245862
+ctx-test2_bbc_dalle-0009,TT_x,0.128693
+cross-test3_cnn_dalle-0085,TT,0.260248
+ctx-test3_cnn_dalle-0111,TT_x,0.239068
+cross-test4_bbc_sdxl-0423,TT,0.330001
+ctx-test4_bbc_sdxl-0017,TT_x,0.134088
+cross-test5_cnn_sdxl-0233,TT,0.235785
+ctx-test5_cnn_sdxl-0023,TT_x,0.276433

@@ -1,0 +1,13 @@
+image_id,split,label,normalized_path,score
+validation-01918,validation,0,normalized/validation/1918.jpg,5.77580749e-06
+validation-00310,validation,1,normalized/validation/310.jpg,0.000207862671
+test1_nyt_mj-00351,test1_nyt_mj,0,normalized/test1_nyt_mj/351.jpg,0.0116795721
+test1_nyt_mj-00166,test1_nyt_mj,1,normalized/test1_nyt_mj/166.jpg,0.000494314067
+test2_bbc_dalle-00262,test2_bbc_dalle,0,normalized/test2_bbc_dalle/262.jpg,7.4310542e-06
+test2_bbc_dalle-00018,test2_bbc_dalle,1,normalized/test2_bbc_dalle/18.jpg,0.999998808
+test3_cnn_dalle-00460,test3_cnn_dalle,0,normalized/test3_cnn_dalle/460.jpg,0.0373578332
+test3_cnn_dalle-00137,test3_cnn_dalle,1,normalized/test3_cnn_dalle/137.jpg,0.99987185
+test4_bbc_sdxl-00274,test4_bbc_sdxl,0,normalized/test4_bbc_sdxl/274.jpg,8.52058147e-05
+test4_bbc_sdxl-00093,test4_bbc_sdxl,1,normalized/test4_bbc_sdxl/93.jpg,0.402706951
+test5_cnn_sdxl-00399,test5_cnn_sdxl,0,normalized/test5_cnn_sdxl/399.jpg,7.44926047e-06
+test5_cnn_sdxl-00014,test5_cnn_sdxl,1,normalized/test5_cnn_sdxl/14.jpg,0.299754381

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>뉴스 진위 판별 — 딥러닝 6팀</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>뉴스 진위 판별</h1>
+      <p class="brand-sub">사진, 글, 둘의 맥락을 차례로 확인해요</p>
+    </div>
+    <nav class="tabs" aria-label="화면">
+      <button class="tab" type="button" data-view="judge" aria-pressed="true">판별</button>
+      <button class="tab" type="button" data-view="compare" aria-pressed="false">성능 비교</button>
+    </nav>
+    <div class="model-chip" id="model-chip" title="판별에 쓰는 모델">
+      <span class="model-name" id="model-name">모델 불러오는 중</span>
+      <span class="model-status" id="model-status"></span>
+    </div>
+  </header>
+
+  <main id="view-judge" class="view judge">
+    <section class="item-col" aria-label="판별할 뉴스">
+      <div class="strip" id="strip" role="list" aria-label="예시"></div>
+
+      <article class="news" id="news" aria-live="off">
+        <div class="news-empty" id="news-empty">
+          <p class="empty-title">예시를 고르거나 직접 넣어 보세요</p>
+          <p class="empty-sub">위에서 예시를 누르면 세 단계 판정이 순서대로 나타나요.</p>
+        </div>
+
+        <div class="news-body" id="news-body" hidden>
+          <figure class="photo" id="photo">
+            <div class="frame">
+              <img id="photo-img" alt="">
+              <div class="crop-mark" id="crop-mark" hidden><span>1단계가 본 부분</span></div>
+            </div>
+          </figure>
+          <p class="caption" id="caption" lang="en"><span class="hl" id="caption-text"></span></p>
+          <p class="caption-ko" id="caption-ko"></p>
+          <div class="news-foot">
+            <span class="outlet" id="outlet"></span>
+            <span class="result-note" id="result-note"></span>
+            <button class="ghost" type="button" id="rerun" hidden>실시간으로 다시 분석</button>
+          </div>
+        </div>
+
+        <form class="upload" id="upload" hidden>
+          <label class="drop" id="drop" for="file">
+            <input id="file" type="file" accept="image/*">
+            <img id="drop-preview" alt="" hidden>
+            <span class="drop-text" id="drop-text">사진을 끌어다 놓거나 눌러서 고르세요<br><small>붙여넣기(Ctrl+V)도 돼요</small></span>
+          </label>
+          <label class="field" for="caption-input">사진에 붙은 글
+            <textarea id="caption-input" rows="3" maxlength="3000" placeholder="예: Rafael Nadal won the US Open final against Daniil Medvedev."></textarea>
+          </label>
+          <div class="upload-foot">
+            <span class="hint" id="upload-hint">영어 기사 문장일수록 2단계 검색이 정확해요.</span>
+            <button class="primary" type="submit" id="submit" disabled>판별하기</button>
+          </div>
+        </form>
+      </article>
+
+      <section class="verdict" id="verdict" data-verdict="none" aria-live="polite" aria-label="최종 판정">
+        <div class="verdict-main">
+          <p class="verdict-word" id="verdict-word"></p>
+          <div>
+            <p class="verdict-title" id="verdict-title">최종 판정이 여기에 나와요</p>
+            <p class="verdict-why" id="verdict-why"></p>
+          </div>
+        </div>
+        <dl class="versus" id="versus" hidden></dl>
+        <p class="versus-note" id="versus-note" hidden>직접 넣은 뉴스라 정답과 Baseline 비교는 없어요.</p>
+      </section>
+    </section>
+
+    <section class="flow" aria-label="판정 과정">
+      <div class="gates">
+        <div class="stage" id="stage-photo" data-key="photo" data-status="idle">
+          <header class="stage-head">
+            <span class="stage-no">1</span>
+            <div>
+              <h2>사진 진위</h2>
+              <p class="stage-model" data-field="model"></p>
+            </div>
+          </header>
+          <p class="stage-verdict" data-field="verdict">대기 중</p>
+          <div class="meter" data-field="meter" hidden></div>
+          <div class="stage-extra" data-field="extra"></div>
+        </div>
+
+        <div class="stage" id="stage-text" data-key="text" data-status="idle">
+          <header class="stage-head">
+            <span class="stage-no">2</span>
+            <div>
+              <h2>글 사실 확인</h2>
+              <p class="stage-model" data-field="model"></p>
+            </div>
+          </header>
+          <p class="stage-verdict" data-field="verdict">대기 중</p>
+          <div class="meter" data-field="meter" hidden></div>
+          <div class="stage-extra" data-field="extra"></div>
+        </div>
+      </div>
+
+      <div class="join" id="join" data-state="idle">
+        <span class="join-line" aria-hidden="true"></span>
+        <span class="join-text" id="join-text">1·2단계를 모두 통과하면 3단계로</span>
+        <span class="join-line" aria-hidden="true"></span>
+      </div>
+
+      <div class="stage wide" id="stage-context" data-key="context" data-status="idle">
+        <header class="stage-head">
+          <span class="stage-no">3</span>
+          <div>
+            <h2>사진–글 맥락</h2>
+            <p class="stage-model" data-field="model"></p>
+          </div>
+        </header>
+        <p class="stage-verdict" data-field="verdict">대기 중</p>
+        <div class="meter" data-field="meter" hidden></div>
+        <div class="stage-extra" data-field="extra"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <main id="view-compare" class="view compare" hidden>
+    <section class="compare-head">
+      <h2 id="compare-title">같은 시험 6,250문항, Baseline과 비교</h2>
+      <p class="compare-lead" id="compare-lead"></p>
+    </section>
+    <div class="charts">
+    <section class="chart-block" aria-labelledby="chart1-title">
+      <div class="chart-top">
+        <h3 id="chart1-title">전체 지표</h3>
+        <ul class="legend" id="legend1"></ul>
+      </div>
+      <div class="dumbbell" id="chart-metrics" role="img"></div>
+    </section>
+    <section class="chart-block" aria-labelledby="chart2-title">
+      <div class="chart-top">
+        <h3 id="chart2-title">뉴스 종류별 정확도</h3>
+        <ul class="legend" id="legend2"></ul>
+      </div>
+      <div class="dumbbell" id="chart-types" role="img"></div>
+    </section>
+    </div>
+    <details class="table-view">
+      <summary>숫자 표로 보기</summary>
+      <div id="metric-table"></div>
+    </details>
+    <p class="compare-note" id="compare-note"></p>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

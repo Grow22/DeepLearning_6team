@@ -1,0 +1,31 @@
+{
+  "id": "exp4",
+  "name": "Exp 4",
+  "summary": "CommFor 384 사진 판별 + Claude 웹 검색 글 확인 + CLIP 맥락",
+  "owner": "장성준",
+  "photo": {
+    "module": "commfor384",
+    "threshold": 0.000294998754,
+    "threshold_from": "MiRAGeNews validation 정규화 사진 2,344장, 정확도 최대"
+  },
+  "text": {
+    "module": "claude_web_search",
+    "threshold": 0.5,
+    "threshold_from": "거짓일 확률 0.5 이상이면 거짓"
+  },
+  "context": {
+    "module": "clip_vitl14",
+    "threshold": 0.236,
+    "threshold_from": "통일 validation TT·TT_x 2,344문항, 정확도 최대"
+  },
+  "metrics": {
+    "set": "통일 평가 세트 시험 6,250문항",
+    "accuracy": 84.38,
+    "false_precision": 87.36,
+    "false_recall": 94.10,
+    "false_f1": 90.60,
+    "balanced_accuracy": 69.81,
+    "fpr": 54.48
+  },
+  "type_accuracy": {"TT": 45.52, "TT_x": 91.92, "TF": 89.68, "FT": 96.08, "FF": 98.72}
+}

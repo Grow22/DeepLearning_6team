@@ -1,0 +1,26 @@
+{
+  "id": "baseline",
+  "name": "Baseline",
+  "summary": "Qwen3-VL-2B-Instruct에 사진과 글을 그대로 넣어 TRUE/FALSE 한 단어로 판정 (추가 모듈 없음)",
+  "owner": "남규민",
+  "source": "reports/qwen3-vl-fp16-baseline (qwen-mirage-experiment 브랜치)",
+  "metrics": {
+    "set": "통일 평가 세트 시험 6,250문항",
+    "accuracy": 79.60,
+    "false_precision": 81.32,
+    "false_recall": 96.72,
+    "false_f1": 88.35,
+    "balanced_accuracy": 53.92,
+    "fpr": 88.88
+  },
+  "type_accuracy": {"TT": 11.12, "TT_x": 98.08, "TF": 97.84, "FT": 93.44, "FF": 97.52},
+  "always_false": {
+    "accuracy": 80.00,
+    "false_precision": 80.00,
+    "false_recall": 100.00,
+    "false_f1": 88.89,
+    "balanced_accuracy": 50.00,
+    "fpr": 100.00
+  },
+  "always_false_type_accuracy": {"TT": 0.0, "TT_x": 100.0, "TF": 100.0, "FT": 100.0, "FF": 100.0}
+}

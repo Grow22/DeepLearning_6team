@@ -1,0 +1,8 @@
+[
+  {"id": "cross-test1_nyt_mj-0201", "kind": "TT"},
+  {"id": "cross-test2_bbc_dalle-0909", "kind": "TT"},
+  {"id": "cross-test1_nyt_mj-0140", "kind": "FT"},
+  {"id": "cross-test2_bbc_dalle-0053", "kind": "TF"},
+  {"id": "ctx-test1_nyt_mj-0077", "kind": "TT_x"},
+  {"id": "cross-test2_bbc_dalle-0287", "kind": "FF"}
+]
