@@ -33,7 +33,8 @@ python demo/app.py --key-file C:\경로\key.txt      # API 키가 든 텍스트 
 python demo/app.py                                 # 또는 환경변수 ANTHROPIC_API_KEY
 ```
 
-Windows에서는 `demo\run_demo.bat C:\경로\key.txt`를 실행해도 돼요 (패키지 설치까지 한 번에).
+Windows에서는 `demo\run_demo.bat C:\경로\key.txt`를 실행해도 돼요. 저장소 안에 전용 Python 환경(`.venv`)을 만들어
+패키지를 거기에만 설치하니, 평소 쓰는 Python은 바뀌지 않아요.
 브라우저가 자동으로 열려요 (http://127.0.0.1:8765). 끄려면 터미널에서 Ctrl+C.
 
 - API 키는 2단계(웹 검색으로 글 확인)를 **새로 돌릴 때만** 써요. 한 번에 몇 센트예요.
