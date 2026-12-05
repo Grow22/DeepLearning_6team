@@ -58,23 +58,26 @@ def module1() -> dict[str, int]:
     return {r["image_id"]: int(r["pred"]) for r in read_csv(YUMIN / "commfor" / "preds_commfor384_tval_norm.csv")}
 
 
-def module2(kind: str) -> dict[str, int]:
-    """글 → 1 거짓 / 0 사실 (키는 띄어쓰기를 정리한 글)."""
+def module2(kind: str, th: float = 0.5) -> dict[str, int]:
+    """글 → 1 거짓 / 0 사실 (키는 띄어쓰기를 정리한 글). RAG는 부분 세트(277) + test 전체 결과를 합쳐 읽는다."""
     if kind == "claude":
         rows = read_csv(REPO_ROOT / "results" / "장성준" / "factcheck_scores.csv")
         by_id = {r["text_id"]: int(float(r["p_false"]) >= 0.5) for r in rows}
         return {"__by_id__": by_id}  # type: ignore[dict-item]
     out = {}
-    path = YUMIN / "text_check" / "raw_qwen3-8b_guardian_unifiedsub.jsonl"
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
+    for name in ("raw_qwen3-8b_guardian_unifiedsub.jsonl", "raw_qwen3-8b_guardian_v1_testfullsub.jsonl"):
+        path = YUMIN / "text_check" / name
+        if not path.exists():
             continue
-        d = json.loads(line)
-        s = d.get("score")
-        if s is None or (isinstance(s, float) and math.isnan(s)):
-            out[norm(d["text"])] = int(str(d.get("verdict", "")).lower() == "fake")
-        else:
-            out[norm(d["text"])] = int(s >= 0.5)
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            d = json.loads(line)
+            s = d.get("score")
+            if s is None or (isinstance(s, float) and math.isnan(s)):
+                out[norm(d["text"])] = int(str(d.get("verdict", "")).lower() == "fake")
+            else:
+                out[norm(d["text"])] = int(s >= th)
     return out
 
 
@@ -118,13 +121,14 @@ def main() -> int:
     p.add_argument("--text", default="claude", choices=["claude", "rag"])
     p.add_argument("--subset", type=int, default=None, help="text_check/subset_items_<N>.csv의 문항만 쓴다")
     p.add_argument("--m3", default="raw", choices=["raw", "snorm"], help="맥락 점수: 절대(raw) / 상대(snorm)")
+    p.add_argument("--m2-th", type=float, default=0.5, help="RAG 거짓 확률 기준값 (val에서 정한 값만 쓴다)")
     args = p.parse_args()
 
     items = read_csv(REPO_ROOT / "data" / "ai_photos" / "unified_test.csv")
     if args.subset:
         keep = {r["item_id"] for r in read_csv(YUMIN / "text_check" / f"subset_items_{args.subset}.csv")}
         items = [r for r in items if r["item_id"] in keep]
-    m1, m2, m3 = module1(), module2(args.text), module3(args.m3)
+    m1, m2, m3 = module1(), module2(args.text, args.m2_th), module3(args.m3)
 
     rows, missing = [], {"m1": 0, "m2": 0, "m3": 0}
     for r in items:
@@ -157,12 +161,12 @@ def main() -> int:
 
     def pct(x):
         return "-" if x != x else f"{x * 100:.1f}%"
-    m2_name = {"claude": "장성준 님 Claude Haiku 5.5 + 웹 검색", "rag": "Guardian RAG + Qwen3-8B (CPU)"}[args.text]
+    m2_name = {"claude": "장성준 님 Claude Haiku 5.5 + 웹 검색", "rag": "Guardian RAG + Qwen3-8B"}[args.text]
     title = f"통일 평가 세트 test{' 부분 세트 (종류마다 ' + str(args.subset) + ')' if args.subset else ''}"
     lines = [f"# 공통 아키텍처 채점: {title}", "",
              f"- 문항 {len(rows):,}개 (TRUE {sum(r['label'] == 'TRUE' for r in rows):,} / FALSE {sum(r['label'] == 'FALSE' for r in rows):,})",
              "- M1 사진: Community Forensics 384 (형식 맞춘 사진, 기준값 MiRAGeNews validation)",
-             f"- M2 글: {m2_name} (거짓 확률 0.5 기준)",
+             f"- M2 글: {m2_name} (거짓 확률 {args.m2_th:g} 기준{'' if args.m2_th == 0.5 else ', unified_val 글 291개에서 정함'})",
              f"- M3 맥락: CLIP ViT-L/14 {'상대 점수(S-norm)' if args.m3 == 'snorm' else '유사도'} (기준값 unified_val), 사진·글이 둘 다 통과한 문항에만 적용",
              "- FALSE(허위 정보)를 양성으로 본 지표예요. 진짜 뉴스 오판 = TT를 FALSE로 판정한 비율", "",
              "| 구성 | Accuracy | False Precision | False Recall | False F1 | 균형 정확도 | 진짜 뉴스 오판 |",
@@ -174,7 +178,7 @@ def main() -> int:
     for name, m in results:
         lines.append(f"| {name} | " + " | ".join(pct(m["by_type"][t]) for t in TYPES) + " |")
     out = "\n".join(lines) + "\n"
-    tag = f"{args.text}{'_sub' + str(args.subset) if args.subset else '_full'}{'_snorm' if args.m3 == 'snorm' else ''}"
+    tag = f"{args.text}{'_sub' + str(args.subset) if args.subset else '_full'}{'_snorm' if args.m3 == 'snorm' else ''}{'' if args.m2_th == 0.5 else f'_th{args.m2_th:g}'}"
     (HERE / f"metrics_pipeline_{tag}.md").write_text(out, encoding="utf-8")
     with open(HERE / f"preds_pipeline_{tag}.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

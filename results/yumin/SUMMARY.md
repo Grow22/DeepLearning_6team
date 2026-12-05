@@ -1,4 +1,4 @@
-# 지금까지 한 일 요약 (yumin, 2026-11-30)
+# 지금까지 한 일 요약 (yumin, 2026-12-04 갱신)
 
 선거철 SNS 카드뉴스의 가짜 뉴스를 잡는 팀 프로젝트에서 맡은 일과 결과를 한 장으로 정리했어요.
 자세한 표는 [README.md](README.md), [metrics.md](metrics.md) (사진), [text_metrics.md](text_metrics.md) (글)에 있어요.
@@ -42,7 +42,9 @@
 | LLM 혼자 (검색 없이) | 모델이 외운 지식 | Llama 8B 0.801 | △ 새 사건은 몰라요 |
 | **RAG** (검색 + LLM) | 찾아온 기사 | Qwen3-14B + Guardian **0.761** | ✅ 목표 방식이에요 |
 
-**RAG 비교** (validation 300개, test는 아직 안 함)
+**통일 세트 test 전체 (글 1,660개 전부)**: Guardian + Qwen3-8B AUC **0.724** (Claude 0.918). val 기준값으로 사실 글 오판을 13.4% / 8.8%로 낮추면 거짓 글은 41% / 29%만 잡아요. 파이프라인에 넣으면 진짜 뉴스 오판은 Claude와 같은 16.2%까지 낮출 수 있지만 균형 정확도는 74.7% (Claude 81.7%)예요.
+
+**RAG 비교** (validation 300개)
 
 | LLM | 검색 없이 | + 위키백과 | + Guardian 기사 |
 |---|---|---|---|
@@ -109,7 +111,6 @@
 |---|---|---|
 | 최신 생성기 대응 (딥러닝 실험) | Gemini 사진으로 ① 기준값만 다시 정하기 / ② 마지막 층 미세조정을 비교해요. 학습에 없던 생성기(ChatGPT)로도 시험하고, 원래 성능을 잊지 않는지도 확인해요. | AI 사진: Gemini 100장 (+ 시험용 ChatGPT 50장) |
 | ③ 짝 판정 합치기 | 세 검사를 모두 넣어 최종 채점해요 | 장성준 님 CLIP 점수 파일 |
-| RAG test 평가 | Qwen3-14B + Guardian 설정으로 test 한 번 | Guardian 하루 500번 한도 → 며칠 |
 | 한국어 확장 (선택) | 네이버 뉴스 검색 API, Google Fact Check API | API 키 |
 | 사진 대표 파일 | `ai_photos.csv`를 Community Forensics로 바꿀지, 기준값은 무엇으로 할지 | 팀 결정 |
 

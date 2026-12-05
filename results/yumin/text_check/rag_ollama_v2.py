@@ -66,6 +66,8 @@ def fake_score_v2(resp: dict) -> float:
 
 
 def pick(set_name: str, per_type: int) -> pd.DataFrame:
+    if set_name == "testfull":  # test 6,250문항 전체 (글은 split마다 겹치지 않게 한 번씩)
+        return pd.read_csv(REPO_ROOT / "data" / "ai_photos" / "unified_test.csv").sort_values("item_id")
     if set_name == "test":
         keep = pd.read_csv(HERE / f"subset_items_{per_type}.csv")["item_id"]
         df = pd.read_csv(REPO_ROOT / "data" / "ai_photos" / "unified_test.csv")
@@ -80,7 +82,8 @@ def pick(set_name: str, per_type: int) -> pd.DataFrame:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--model", default="qwen3:8b")
-    p.add_argument("--set", default="test", choices=["test", "val"])
+    p.add_argument("--set", default="test", choices=["test", "val", "testfull"],
+                   help="testfull: test 전체. 부분 세트(test)에서 이미 판정한 글은 건너뜀 (v1만)")
     p.add_argument("--per-type", type=int, default=60)
     p.add_argument("--chars", type=int, default=800)
     p.add_argument("--prompt", default="v2", choices=["v1", "v2"], help="v1 = rag_ollama.py와 같은 프롬프트·점수 (검색은 캐시 재사용)")
@@ -97,6 +100,8 @@ def main() -> int:
     done = set()
     if path.exists():
         done = {json.loads(l)["text"] for l in path.read_text(encoding="utf-8").splitlines() if l.strip()}
+    if args.set == "testfull" and args.prompt == "v1":
+        done |= set(old_q)  # 부분 세트 v1 결과(raw_..._unifiedsub.jsonl)와 합쳐서 채점
     todo = [r for r in texts.itertuples() if r.text not in done]
     print(f"[{args.set}] 문항 {len(items)}개 · 글 {len(texts)}개 중 이미 {len(texts) - len(todo)}개, 이번에 {len(todo)}개", flush=True)
 
