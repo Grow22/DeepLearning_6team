@@ -120,3 +120,50 @@ def test_live_updates_are_folded_into_their_stage():
     merged = prepare_examples.merge_updates(events)
     assert [e["event"] for e in merged] == ["stage", "stage", "stage", "final"]
     assert merged[1]["detail"] == {"reason": "Confirmed.", "reason_ko": "확인됐어요."}
+
+
+def texture_profile():
+    """Exp 5처럼: 무늬 조각(crop=texture), 평가 파일에서 볼 칸은 image_commfor_texture와 exp5."""
+    return {**PROFILE, "id": "exp5", "photo": {**PROFILE["photo"], "crop": "texture"},
+            "evaluation": {"photo_column": "image_commfor_texture", "final_column": "exp5"}}
+
+
+def test_exp5_profile_reads_its_own_columns_and_checks_the_crop_box(files, tmp_path):
+    preds = list(csv.DictReader(open(files["predictions"], encoding="utf-8")))
+    for r in preds:
+        r["image_commfor_texture"], r["exp5"] = r["image_commfor"], r["exp4"]
+    preds[0]["image_commfor"], preds[0]["exp4"] = "FAKE", "FALSE"  # Exp 4 칸은 다르게: Exp 5 칸만 봐야 통과한다
+    write_csv(files["predictions"], preds)
+    left, top = (400 - 256) // 2, (300 - 256) // 2  # 단색 사진은 가운데가 뽑힌다
+    texture = tmp_path / "texture.csv"
+    write_csv(texture, [{"image_id": "img-1", "score": THR / 10, "left": left, "top": top},
+                        {"image_id": "img-2", "score": 0.9, "left": left, "top": top}])
+    examples = prepare_examples.build_from_evaluation(
+        [{"id": "cross-a", "kind": "TT"}, {"id": "cross-b", "kind": "FT"}], texture_profile(), files["photos"],
+        files["predictions"], texture, files["factcheck"], files["baseline"], files["out"])
+    photo = next(s for s in examples[0]["result"] if s["event"] == "stage" and s["key"] == "photo")
+    assert photo["detail"]["box"] == {"left": left, "top": top, "size": 256, "mode": "texture"}
+    assert examples[0]["result"][-1]["verdict"] == "TRUE" and examples[1]["result"][-1]["verdict"] == "FALSE"
+    write_csv(texture, [{"image_id": "img-1", "score": THR / 10, "left": left + 16, "top": top},
+                        {"image_id": "img-2", "score": 0.9, "left": left, "top": top}])
+    with pytest.raises(ValueError, match="조각"):  # 평가 때 고른 자리와 다르면 멈춘다
+        prepare_examples.build_from_evaluation(
+            [{"id": "cross-a", "kind": "TT"}], texture_profile(), files["photos"], files["predictions"], texture,
+            files["factcheck"], files["baseline"], files["out"])
+
+
+def test_korean_can_be_reused_from_another_pack_by_the_same_english_text(files, tmp_path):
+    """다른 프로필 묶음에 같은 글·같은 판단 이유의 한국어가 있으면 다시 번역하지 않고 가져온다."""
+    examples = build(files, [("cross-a", "TT"), ("cross-b", "FT")])
+    other = {"examples": [{"caption": "True caption.", "caption_ko": "참인 글.",
+                           "result": [{"event": "stage", "key": "text",
+                                       "detail": {"reason": "Confirmed.", "reason_ko": "확인됐어요."}}]}]}
+    path = tmp_path / "other.json"
+    path.write_text(json.dumps(other, ensure_ascii=False), encoding="utf-8")
+    known = prepare_examples.load_korean(path)
+    missing = [prepare_examples.reuse_korean(e, known) for e in examples]
+    a = examples[0]
+    assert a["caption_ko"] == "참인 글." and missing[0] == 0
+    text = next(s for s in a["result"] if s.get("key") == "text")
+    assert text["detail"]["reason_ko"] == "확인됐어요."
+    assert examples[1]["caption_ko"] == "참인 글."  # 같은 글이면 문항이 달라도 같은 번역

@@ -32,7 +32,7 @@ const METRICS = [
 ];
 const TYPES = ["TT", "TT_x", "TF", "FT", "FF"];
 
-const state = { config: null, examples: [], current: null, run: 0, upload: null };
+const state = { config: null, examples: [], current: null, run: 0, upload: null, cropBox: null };
 
 /* ---------------- 시작 ---------------- */
 async function init() {
@@ -172,10 +172,14 @@ function placeCropMark() {
   const mark = $("#crop-mark");
   if (!img.naturalWidth || mark.dataset.show !== "1") { mark.hidden = true; return; }
   const nw = img.naturalWidth, nh = img.naturalHeight;
-  const side = Math.min(256, nw, nh);
   const scale = img.clientWidth / nw;
-  mark.style.left = `${((nw - side) / 2) * scale}px`;
-  mark.style.top = `${((nh - side) / 2) * scale}px`;
+  // 1단계가 알려 준 자리(원본 사진 좌표). 없으면 가운데 256×256.
+  const b = state.cropBox;
+  const side = b ? b.size : Math.min(256, nw, nh);
+  const left = b ? b.left : (nw - side) / 2;
+  const top = b ? b.top : (nh - side) / 2;
+  mark.style.left = `${left * scale}px`;
+  mark.style.top = `${top * scale}px`;
   mark.style.width = mark.style.height = `${side * scale}px`;
   mark.classList.toggle("small", side * scale < 110);  // 칸이 작으면 이름표는 숨긴다
   mark.hidden = false;
@@ -210,6 +214,7 @@ function resetFlow() {
   $("#versus-note").hidden = true;
   $("#crop-mark").dataset.show = "0";
   $("#crop-mark").hidden = true;
+  state.cropBox = null;
 }
 
 function setPending(key) {
@@ -284,8 +289,12 @@ function renderStage(key, e, ctx = {}) {
 
   const d = e.detail || {};
   if (key === "photo" && d.crop && (e.status === "pass" || e.status === "flag")) {
-    extra.innerHTML = `<div class="crop-row"><img alt="1단계 모델에 들어간 가운데 256×256 부분" src="${d.crop}">
-      <p>모델은 사진 가운데 256×256만 봐요. 파일 형식·크기 차이로 맞히는 꼼수를 막으려고요.</p></div>`;
+    state.cropBox = d.box || null;
+    const note = d.box && d.box.mode === "texture"
+      ? "모델은 사진에서 세부가 가장 많은 256×256을 봐요. 줄이지 않고 잘라서 형식·크기로 맞히는 꼼수는 막아요."
+      : "모델은 사진 가운데 256×256만 봐요. 파일 형식·크기 차이로 맞히는 꼼수를 막으려고요.";
+    extra.innerHTML = `<div class="crop-row"><img alt="1단계 모델에 들어간 256×256 부분" src="${d.crop}">
+      <p>${note}</p></div>`;
   }
   if (key === "text" && (e.status === "pass" || e.status === "flag")) {
     const said = CLAUDE_SAID[d.verdict] ? `<span class="claude-said">Claude 판단: ${CLAUDE_SAID[d.verdict]}` +

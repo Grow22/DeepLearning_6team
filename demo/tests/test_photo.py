@@ -90,3 +90,59 @@ def test_commfor_scores_match_colab_reference(photos_dir):
         ref = float(r["score"])
         tol = 0.01 if ref < 0.9999 else 0.1
         assert abs(ours - math.log(ref / (1 - ref))) < tol, (r["image_id"], photo.sigmoid(ours), ref)
+
+
+# ---------------------------------------------------------------------------
+# Exp 5: 무늬가 가장 많은 조각 (결과는 실험 코드 results/장성준/commfor_texture.py와 같아야 한다)
+# ---------------------------------------------------------------------------
+def gray_with_noise(w: int, h: int, left: int, top: int, width: int, height: int) -> np.ndarray:
+    g = np.full((h, w), 128.0, dtype=np.float32)
+    g[top:top + height, left:left + width] = np.random.default_rng(0).uniform(0, 255, (height, width))
+    return g
+
+
+def test_texture_box_goes_to_the_detailed_part_but_not_to_the_borders():
+    left, top = photo.texture_box(gray_with_noise(1024, 1024, 493, 301, 256, 256))
+    assert abs(left - 493) < photo.STRIDE and abs(top - 301) < photo.STRIDE
+    left, top = photo.texture_box(gray_with_noise(1024, 576, 10, 500, 300, 70))  # 왼쪽 아래 로고 자리
+    assert top + 256 <= round(576 * 0.8) and left >= round(1024 * 0.2)
+
+
+def test_texture_box_keeps_a_short_axis_centered_and_a_flat_photo_at_the_center():
+    left, top = photo.texture_box(gray_with_noise(600, 330, 330, 0, 200, 60))
+    assert top == (330 - 256) // 2
+    assert photo.texture_box(np.full((619, 1100), 9.0, dtype=np.float32)) == ((1100 - 256) // 2, (619 - 256) // 2)
+
+
+def test_center_mode_is_exactly_the_old_normalization():
+    img = random_image(640, 480, seed=5)
+    crop, box = photo.crop_for_model(img, "center")
+    assert np.array_equal(np.asarray(crop), np.asarray(photo.normalize(img)))
+    assert box == {"left": 192, "top": 112, "size": 256, "mode": "center"}
+
+
+def test_texture_mode_reports_the_box_in_original_photo_pixels():
+    rgb = np.full((480, 900, 3), 120, dtype=np.uint8)
+    rgb[200:456, 520:776] = np.random.default_rng(2).integers(0, 256, (256, 256, 3), dtype=np.uint8)
+    crop, box = photo.crop_for_model(Image.fromarray(rgb), "texture")
+    assert crop.size == (256, 256) and box["mode"] == "texture" and box["size"] == 256
+    assert box["left"] + 256 <= round(900 * 0.8) and box["left"] > (900 - 256) // 2  # 오른쪽 무늬 쪽으로 감
+    # 256보다 작은 사진은 늘려서 고르고, 자리는 원래 사진 크기로 돌려서 알려 준다
+    small, sbox = photo.crop_for_model(random_image(200, 120, seed=4), "texture")
+    assert small.size == (256, 256) and sbox["size"] == pytest.approx(120) and sbox["top"] == pytest.approx(0)
+
+
+def test_unknown_crop_mode_is_an_error():
+    with pytest.raises(ValueError):
+        photo.crop_for_model(random_image(300, 300), "corner")
+
+
+def test_texture_crop_matches_the_exp5_evaluation(photos_dir):
+    """실제 시험 사진 12장: 실험 코드가 고른 조각 자리와 점수가 시연 프로그램과 같다 (Exp 5 평가와 같은 판정)."""
+    rows = list(csv.DictReader(open(FIXTURES / "texture_reference.csv", encoding="utf-8")))
+    detector = photo.CommForDetector()
+    for r in rows:
+        with Image.open(photos_dir / r["image_path"]) as im:
+            crop, box = photo.crop_for_model(im, "texture")
+        assert (box["left"], box["top"]) == (int(r["left"]), int(r["top"])), r["image_id"]
+        assert detector.score_normalized(crop) == pytest.approx(float(r["score"]), rel=1e-4), r["image_id"]

@@ -11,8 +11,8 @@
 화면 하나에 뉴스, 단계별 판정(점수와 기준값), 최종 판정, 정답, Baseline(Qwen) 답이 함께 나와요.
 **성능 비교** 탭에는 같은 시험 6,250문항에서 Baseline과 비교한 지표가 있어요.
 
-지금 들어 있는 모델은 **Exp 4** (CommFor 384 + Claude Haiku 5.5 웹 검색 + CLIP ViT-L/14)예요.
-팀이 최종 모델을 정하면 [모델 바꾸기](#모델-바꾸기)대로 바꾸면 돼요.
+기본 모델은 **Exp 5**예요 (CommFor 384가 사진에서 세부가 가장 많은 조각을 봄 + Claude Haiku 5.5 웹 검색 + CLIP ViT-L/14).
+Exp 4(가운데 조각)는 `--profile exp4`로 켤 수 있어요. 다른 모델은 [모델 바꾸기](#모델-바꾸기)를 보세요.
 
 ## 처음 한 번 준비
 
@@ -21,7 +21,7 @@
    ```bash
    pip install -r demo/requirements.txt
    ```
-3. **예시 묶음** 넣기: 받은 `demo_examples_exp4.zip`을 풀어 `data/demo/exp4/` 아래에 `examples.json`과 `images/`가 오게 해요.
+3. **예시 묶음** 넣기: 받은 `demo_examples_exp5.zip`을 풀어 `data/demo/exp5/` 아래에 `examples.json`과 `images/`가 오게 해요.
    사진·글은 라이선스 표시가 없어 깃에 올리지 않고 따로 전해요. 직접 만들려면 [예시 묶음 만들기](#예시-묶음-만들기)를 보세요.
 4. **시연 전날 미리 한 번 켜 보기**: 처음 켤 때 모델(약 1.8GB: CLIP 1.7GB, CommFor 84MB)을 받아요.
    한 번 받으면 다음부터는 인터넷 없이도 모델이 바로 떠요.
@@ -46,8 +46,8 @@ Windows에서는 `demo\run_demo.bat C:\경로\key.txt`를 실행해도 돼요. �
 
 | 순서 | 예시 | 보여 줄 것 |
 |---|---|---|
-| 1 | 진짜 뉴스 (NYT, 카터 전 대통령 평양 도착) | 세 단계 모두 통과 → TRUE. **Baseline은 FALSE로 틀림** |
-| 2 | 맥락 불일치 (같은 카터 사진 + 다른 사건 글) | 사진도 진짜, 글도 사실인데 **3단계가 다른 사건으로 잡음** |
+| 1 | 진짜 뉴스 (NYT, 갈리아노 전 디올 디자이너 재판 출석) | 세 단계 모두 통과 → TRUE. **Baseline은 FALSE로 틀림** |
+| 2 | 맥락 불일치 (같은 갈리아노 사진 + 카터 전 대통령 평양 도착 글) | 사진도 진짜, 글도 사실인데 **3단계가 다른 사건으로 잡음** |
 | 3 | AI 사진 (화산 항공사진) | 1단계가 AI 사진으로 잡음. **Baseline은 TRUE로 속음** |
 | 4 | 거짓 글 (나달이 US오픈 결승에서 졌다는 글) | 2단계가 웹 검색 근거로 반박. 글에 빨간 물결 밑줄 |
 | 5 | 둘 다 가짜 (AI 테니스 사진 + 거짓 글) | 1·2단계가 모두 잡음 |
@@ -56,7 +56,8 @@ Windows에서는 `demo\run_demo.bat C:\경로\key.txt`를 실행해도 돼요. �
 그다음 **직접 넣기**(+)로 즉석 사진·글을 넣거나, 예시에서 **실시간으로 다시 분석**을 눌러 실제로 도는 모습을 보여 줘요
 (1단계 1초, 2단계 5~10초, 3단계 2초 안팎). 마지막으로 **성능 비교** 탭을 보여 줘요.
 
-- 1단계는 사진 가운데 256×256만 봐요 (사진 위 노란 칸). 파일 형식·크기 차이로 맞히는 꼼수를 막는 장치예요.
+- 1단계는 사진에서 세부가 가장 많은 256×256만 봐요 (사진 위 노란 칸). 가운데 60% 안에서 고르고, 줄이지 않고 잘라
+  파일 형식·크기 차이로 맞히는 꼼수를 막아요. 가운데가 바닥·하늘처럼 밋밋하면 진짜 사진도 AI로 보는 일이 잦아서 바꿨어요(Exp 4 → 5).
 - 2단계의 한국어 이유는 화면용 번역이에요 (판정은 영어 원문 기준). 마우스를 올리면 원문이 보여요.
 
 ## 평가와 같은지 확인한 것 (tests/)
@@ -65,6 +66,7 @@ Windows에서는 `demo\run_demo.bat C:\경로\key.txt`를 실행해도 돼요. �
 |---|---|
 | 1단계 CommFor 점수 | 공식 코드(Colab GPU)로 낸 평가 점수와 같음 (12장, 로짓 차이 0.00003 안쪽. 점수가 1에 아주 가까운 1장만 0.004) |
 | 1단계 정규화 | 팀 데이터 준비 코드(prepare_ai_photos.py)와 픽셀까지 같음 |
+| 1단계 조각 자리 (Exp 5) | 실제 시험 사진 12장에서 실험 코드(commfor_texture.py)와 고른 자리·점수가 같음. 예시도 같지 않으면 묶음을 만들지 않음 |
 | 2단계 지시문·모델·검색 횟수 | 평가 코드(factcheck.py)와 글자 하나까지 같음 |
 | 3단계 CLIP 유사도 | 통일 평가 때 기록한 값과 0.01 안쪽 (10문항) |
 | 예시 6개의 최종 판정 | 평가(unified_predictions.csv)와 같지 않으면 예시 묶음을 만들지 않음 |
@@ -78,7 +80,8 @@ python -m pytest demo/tests -q        # 실제 사진이 필요한 테스트는 
 
 판정 틀(1·2단계 → 3단계)은 고정이고, 단계마다 어떤 모델과 기준값을 쓸지는 `demo/profiles/<이름>.json`에 적어요.
 
-1. 같은 모듈에 기준값만 다르면: `profiles/exp4.json`을 복사해 기준값과 지표를 고치고 `--profile 새이름`으로 켜요.
+1. 같은 모듈에 기준값만 다르면: `profiles/exp5.json`을 복사해 기준값과 지표를 고치고 `--profile 새이름`으로 켜요.
+   1단계 조각은 `photo.crop`으로 정해요 (`center` 가운데, `texture` 세부가 가장 많은 곳).
 2. 다른 모델이면: `engine/pipeline.py`의 `MODULES`에 모듈 클래스를 하나 등록해요.
    `run(image, caption)`이 `{"status": "pass" | "flag" | "error", "score", "threshold", "detail"}`을 돌려주면 돼요.
 3. 기준값은 반드시 validation에서 고른 값을 쓰고, 프로필의 `metrics`에는 통일 평가 세트 시험 결과를 적어요.
@@ -86,15 +89,16 @@ python -m pytest demo/tests -q        # 실제 사진이 필요한 테스트는 
 
 ## 예시 묶음 만들기
 
-예시 문항 번호는 `demo/examples.json`에 있어요. Exp 4 예시는 평가 때 결과로 다시 세워요 (발표 수치와 똑같은 결과):
+예시 문항 번호는 `demo/examples.json`에 있어요. 예시는 평가 때 결과로 다시 세워요 (발표 수치와 똑같은 결과).
+예시는 Exp 5가 맞힌 문항 가운데 Baseline이 틀린 것을 섞어 골랐어요. 전체 성적은 **성능 비교** 탭의 수치예요.
 
 ```bash
-python demo/prepare_examples.py \
+python demo/prepare_examples.py --profile exp5 \
   --predictions reports/data/unified_predictions.csv \
-  --commfor results/장성준/commfor384_norm_scores.csv \
+  --commfor results/장성준/commfor384_texture_scores.csv \
   --factcheck data/factcheck/claude-haiku-5-5-test.jsonl \
   --baseline reports/qwen3-vl-fp16-baseline/predictions.csv \
-  --translate        # 화면용 한국어 (API 키 필요, 1센트 안팎)
+  --translate        # 화면용 한국어 (API 키 필요, 1센트 안팎). 다른 묶음에 있으면 --korean-from 그_묶음/examples.json
 ```
 
 평가 결과 파일은 `univfd-claude-experiment`·`qwen-mirage-experiment` 브랜치와 로컬 `data/`에 있어요.
@@ -104,11 +108,11 @@ python demo/prepare_examples.py \
 | 파일 | 내용 |
 |---|---|
 | `app.py` | 시연 서버 (FastAPI). 화면, 예시, 판별 결과를 단계별로 흘려보냄 |
-| `engine/photo.py` | 1단계 CommFor 384 (numpy로 계산, torch 없음) |
+| `engine/photo.py` | 1단계 CommFor 384 (numpy로 계산, torch 없음), 조각 고르기 (가운데·세부가 가장 많은 곳) |
 | `engine/text.py` | 2단계 Claude 웹 검색 글 확인 + 화면용 번역 |
 | `engine/context.py` | 3단계 CLIP 유사도 (onnxruntime) |
 | `engine/pipeline.py` | 판정 흐름, 모듈 등록, 프로필 읽기 |
-| `profiles/` | 모델·기준값·지표 (exp4, baseline) |
+| `profiles/` | 모델·기준값·지표 (exp5 기본, exp4, baseline) |
 | `static/` | 화면 (HTML·CSS·JS, 글꼴 Wanted Sans·Newsreader: SIL OFL) |
 | `prepare_examples.py` | 예시 묶음 만들기 |
 

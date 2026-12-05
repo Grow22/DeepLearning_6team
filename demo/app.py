@@ -9,7 +9,7 @@
     pip install -r demo/requirements.txt
     python demo/app.py                              # 브라우저가 열린다 (http://127.0.0.1:8765)
     python demo/app.py --key-file 키파일경로.txt      # API 키를 파일에서 읽기 (또는 ANTHROPIC_API_KEY)
-    python demo/app.py --profile exp4               # 판별 모델 고르기 (demo/profiles/<이름>.json)
+    python demo/app.py --profile exp4               # 다른 판별 모델로 켜기 (기본 exp5, demo/profiles/<이름>.json)
 """
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ def public_profile(profile: dict) -> dict:
     return out
 
 
-def create_app(profile: str = "exp4", data_dir: Path | None = None, pipeline=None, api_key: str | None = None,
+def create_app(profile: str = "exp5", data_dir: Path | None = None, pipeline=None, api_key: str | None = None,
                warm: bool = False) -> FastAPI:
     """pipeline을 넘기면 그걸 쓴다 (테스트용). 없으면 프로필대로 만든다 (모델은 처음 쓸 때 불러온다)."""
     profile_path = PROFILES / f"{profile}.json"
@@ -168,7 +168,7 @@ def read_key(path: str | None) -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="시연용 뉴스 진위 판별기")
-    parser.add_argument("--profile", default="exp4", help="demo/profiles/<이름>.json (기본: exp4)")
+    parser.add_argument("--profile", default="exp5", help="demo/profiles/<이름>.json (기본: exp5)")
     parser.add_argument("--data", default=str(REPO / "data"), help="예시 묶음이 있는 data 폴더")
     parser.add_argument("--key-file", default=None, help="Anthropic API 키가 들어 있는 텍스트 파일")
     parser.add_argument("--host", default="127.0.0.1")

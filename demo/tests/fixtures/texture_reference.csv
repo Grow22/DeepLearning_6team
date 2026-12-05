@@ -1,0 +1,13 @@
+image_id,image_path,left,top,score
+test1_nyt_mj-00424,images/test1_nyt_mj/424.jpg,120,37,7.32705075881e-06
+test1_nyt_mj-00315,images/test1_nyt_mj/315.jpg,200,37,0.0105989287698
+test1_nyt_mj-00200,images/test1_nyt_mj/200.jpg,120,47,0.0072069273534
+test1_nyt_mj-00046,images/test1_nyt_mj/46.jpg,172,63,0.000483760240759
+test4_bbc_sdxl-00413,images/test4_bbc_sdxl/413.jpg,240,284,2.24522505742e-05
+test4_bbc_sdxl-00359,images/test4_bbc_sdxl/359.jpg,301,205,5.17539276878e-06
+test4_bbc_sdxl-00233,images/test4_bbc_sdxl/233.jpg,269,285,0.683042821017
+test4_bbc_sdxl-00180,images/test4_bbc_sdxl/180.jpg,461,253,0.946487403696
+test5_cnn_sdxl-00379,images/test5_cnn_sdxl/379.jpg,624,239,0.000223039917796
+test5_cnn_sdxl-00333,images/test5_cnn_sdxl/333.jpg,508,220,6.07807012028e-06
+test5_cnn_sdxl-00222,images/test5_cnn_sdxl/222.jpg,205,563,0.525070705158
+test5_cnn_sdxl-00023,images/test5_cnn_sdxl/23.jpg,285,317,0.8467514624

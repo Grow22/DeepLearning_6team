@@ -129,6 +129,23 @@ def test_shipped_exp4_profile_has_the_evaluated_thresholds():
     assert set(pipeline.MODULES["photo"]) >= {"commfor384"}
 
 
+def test_shipped_exp5_profile_uses_the_texture_crop_and_its_own_threshold():
+    """Exp 5: 무늬 조각 기준값 0.000292246973937 (validation), 평가 파일의 Exp 5 칸, 나머지는 Exp 4와 같다."""
+    p5 = pipeline.load_profile(DEMO / "profiles" / "exp5.json")
+    p4 = pipeline.load_profile(DEMO / "profiles" / "exp4.json")
+    assert p5["photo"]["crop"] == "texture" and p5["photo"]["threshold"] == 0.000292246973937
+    assert p5["evaluation"] == {"photo_column": "image_commfor_texture", "final_column": "exp5"}
+    assert p5["text"] == p4["text"] and p5["context"] == p4["context"]
+    assert p5["metrics"]["false_f1"] > p4["metrics"]["false_f1"]
+
+
+def test_app_starts_with_exp5_by_default():
+    import inspect
+
+    import app
+    assert inspect.signature(app.create_app).parameters["profile"].default == "exp5"
+
+
 def test_unknown_module_name_is_a_clear_error():
     with pytest.raises(ValueError, match="없는 모듈"):
         pipeline.build_stages({**PROFILE, "photo": {"module": "nope", "threshold": 0.5}})
@@ -170,3 +187,27 @@ def test_claude_text_stage_does_not_wait_for_translation():
     result = stage.run(None, "caption")
     assert result["status"] == "pass" and "reason_ko" not in result["detail"]
     assert stage.followup(result) == {"reason_ko": "확인됐어요."}
+
+
+def test_commfor_stage_crops_as_the_profile_says_and_reports_the_box():
+    """프로필 photo.crop: 없으면 가운데(Exp 4), texture면 무늬가 가장 많은 곳(Exp 5). 고른 자리는 화면에 보낸다."""
+    import types
+
+    import numpy as np
+    from PIL import Image
+
+    class FakeModel:
+        def score_normalized(self, img):
+            assert img.size == (256, 256)
+            return 0.9
+
+    rgb = np.full((480, 900, 3), 120, dtype=np.uint8)
+    rgb[200:456, 520:776] = np.random.default_rng(2).integers(0, 256, (256, 256, 3), dtype=np.uint8)
+    for conf, mode in (({}, "center"), ({"crop": "texture"}, "texture")):
+        stage = pipeline.build_stages({**PROFILE, "photo": {"module": "commfor384", "threshold": 0.5, **conf},
+                                       "text": {"module": "claude_web_search", "threshold": 0.5},
+                                       "context": {"module": "clip_vitl14", "threshold": 0.2}})["photo"]
+        stage.model = types.SimpleNamespace(get=FakeModel)
+        out = stage.run(Image.fromarray(rgb), "caption")
+        assert out["status"] == "flag" and out["detail"]["box"]["mode"] == mode
+        assert (out["detail"]["box"]["left"] == (900 - 256) // 2) == (mode == "center")

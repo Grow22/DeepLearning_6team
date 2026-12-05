@@ -1,0 +1,36 @@
+{
+  "id": "exp5",
+  "name": "Exp 5",
+  "summary": "CommFor 384 사진 판별(세부가 가장 많은 조각) + Claude 웹 검색 글 확인 + CLIP 맥락",
+  "owner": "장성준",
+  "photo": {
+    "module": "commfor384",
+    "crop": "texture",
+    "threshold": 0.000292246973937,
+    "threshold_from": "MiRAGeNews validation 2,344장(무늬 조각), 정확도 최대"
+  },
+  "text": {
+    "module": "claude_web_search",
+    "threshold": 0.5,
+    "threshold_from": "거짓일 확률 0.5 이상이면 거짓"
+  },
+  "context": {
+    "module": "clip_vitl14",
+    "threshold": 0.236,
+    "threshold_from": "통일 validation TT·TT_x 2,344문항, 정확도 최대"
+  },
+  "evaluation": {
+    "photo_column": "image_commfor_texture",
+    "final_column": "exp5"
+  },
+  "metrics": {
+    "set": "통일 평가 세트 시험 6,250문항",
+    "accuracy": 85.10,
+    "false_precision": 88.25,
+    "false_recall": 93.88,
+    "false_f1": 90.98,
+    "balanced_accuracy": 71.94,
+    "fpr": 50.00
+  },
+  "type_accuracy": {"TT": 50.00, "TT_x": 91.20, "TF": 89.60, "FT": 95.76, "FF": 98.96}
+}

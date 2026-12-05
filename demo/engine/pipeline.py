@@ -40,22 +40,27 @@ class _Lazy:
 
 
 class CommForPhoto:
-    """1단계: Community Forensics 384. 정규화한 사진의 AI 점수가 기준값 이상이면 AI 생성 사진."""
+    """1단계: Community Forensics 384. 256×256 조각의 AI 점수가 기준값 이상이면 AI 생성 사진.
+
+    crop: center(가운데, Exp 4) | texture(무늬가 가장 많은 곳, Exp 5). 프로필 photo.crop으로 정한다.
+    """
     name = "Community Forensics 384"
 
-    def __init__(self, threshold: float, **_):
+    def __init__(self, threshold: float, crop: str = "center", **_):
         from engine import photo
-        self.photo, self.threshold = photo, threshold
+        if crop not in ("center", "texture"):
+            raise ValueError(f"photo.crop은 center 또는 texture예요: {crop}")
+        self.photo, self.threshold, self.crop = photo, threshold, crop
         self.model = _Lazy(photo.CommForDetector)
 
     def warm_up(self):
         self.model.get()
 
     def run(self, image, caption):
-        crop = self.photo.normalize(image)
+        crop, box = self.photo.crop_for_model(image, self.crop)
         score = self.model.get().score_normalized(crop)
         return {"status": "flag" if score >= self.threshold else "pass", "score": score,
-                "threshold": self.threshold, "detail": {"crop": crop}}
+                "threshold": self.threshold, "detail": {"crop": crop, "box": box}}
 
 
 class ClaudeText:
