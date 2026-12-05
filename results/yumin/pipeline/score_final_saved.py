@@ -31,7 +31,7 @@ def main() -> int:
     lines = ["# 최종 구성 (기준값 원칙) — M2별 비교, 통일 평가 세트 test", "",
              f"- M1 기준값 {th['m1']:.4f}, M3 상대 점수 기준값 {th['m3']:.4f} (val 진짜 쪽 오판 2%, `thresholds_claude_full.json`)",
              "- RAG 기준값 0.9976 / 0.9998 = val 글 291개 중 사실 글 오판 10% / 5%",
-             "- RAG는 test 글 1,660개 중 1,650개만 결과가 있어요 (Guardian 하루 한도). 결과가 없는 문항은 빼고 채점", "",
+             "- RAG는 test 글 1,660개 전부 결과가 있어요 (부분 세트 v1 + test 전체 v1 합침)", "",
              "| M2 | 문항 | Accuracy | False Precision | False Recall | False F1 | 균형 정확도 | 진짜 뉴스 오판 | 종류별 TT / TT_x / TF / FT / FF |",
              "|---|---|---|---|---|---|---|---|---|"]
     for name, kind, t2 in [("Claude + 웹 검색", "claude", 0.5), ("RAG Qwen3-8B, 0.5", "rag", 0.5),

@@ -5598,13 +5598,16 @@ cross-test5_cnn_sdxl-0595,FF,FALSE,1,0,1,FALSE
 cross-test5_cnn_sdxl-0596,TT,TRUE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0597,FT,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0598,FF,FALSE,1,1,1,FALSE
+cross-test5_cnn_sdxl-0599,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0600,TT,TRUE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0601,FF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0602,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0603,TT,TRUE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0604,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0605,FT,FALSE,1,1,0,FALSE
+cross-test5_cnn_sdxl-0606,TT,TRUE,1,0,1,FALSE
 cross-test5_cnn_sdxl-0607,TF,FALSE,0,0,0,TRUE
+cross-test5_cnn_sdxl-0608,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0609,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0610,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0611,TT,TRUE,1,0,0,FALSE
@@ -5640,7 +5643,9 @@ cross-test5_cnn_sdxl-0640,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0641,TF,FALSE,0,0,1,FALSE
 cross-test5_cnn_sdxl-0642,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0643,TF,FALSE,0,1,0,FALSE
+cross-test5_cnn_sdxl-0644,TT,TRUE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0645,TT,TRUE,0,0,0,TRUE
+cross-test5_cnn_sdxl-0646,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0647,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0648,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0649,FT,FALSE,1,0,0,FALSE
@@ -5653,6 +5658,7 @@ cross-test5_cnn_sdxl-0655,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0656,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0657,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0658,TT,TRUE,0,0,0,TRUE
+cross-test5_cnn_sdxl-0659,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0660,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0661,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0662,FF,FALSE,1,0,0,FALSE
@@ -5673,9 +5679,11 @@ cross-test5_cnn_sdxl-0676,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0677,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0678,TT,TRUE,0,0,1,FALSE
 cross-test5_cnn_sdxl-0679,FF,FALSE,1,0,0,FALSE
+cross-test5_cnn_sdxl-0680,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0681,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0682,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0683,FT,FALSE,0,0,1,FALSE
+cross-test5_cnn_sdxl-0684,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0685,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0686,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0687,FT,FALSE,1,0,0,FALSE
@@ -5692,17 +5700,20 @@ cross-test5_cnn_sdxl-0697,TT,TRUE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0698,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0699,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0700,TT,TRUE,0,0,0,TRUE
+cross-test5_cnn_sdxl-0701,FF,FALSE,0,1,1,FALSE
 cross-test5_cnn_sdxl-0702,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0703,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0704,TF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0705,TF,FALSE,0,0,1,FALSE
 cross-test5_cnn_sdxl-0706,FF,FALSE,1,0,1,FALSE
+cross-test5_cnn_sdxl-0707,FF,FALSE,1,0,1,FALSE
 cross-test5_cnn_sdxl-0708,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0709,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0710,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0711,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0712,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0713,FF,FALSE,1,0,0,FALSE
+cross-test5_cnn_sdxl-0714,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0715,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0716,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0717,TF,FALSE,1,1,1,FALSE
@@ -5712,6 +5723,7 @@ cross-test5_cnn_sdxl-0720,TT,TRUE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0721,FF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0722,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0723,FT,FALSE,1,0,0,FALSE
+cross-test5_cnn_sdxl-0724,FT,FALSE,1,0,1,FALSE
 cross-test5_cnn_sdxl-0725,FT,FALSE,1,0,1,FALSE
 cross-test5_cnn_sdxl-0726,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0727,FF,FALSE,1,0,0,FALSE
@@ -5744,7 +5756,9 @@ cross-test5_cnn_sdxl-0753,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0754,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0755,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0756,FT,FALSE,1,0,1,FALSE
+cross-test5_cnn_sdxl-0757,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0758,TF,FALSE,0,1,1,FALSE
+cross-test5_cnn_sdxl-0759,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0760,FT,FALSE,1,0,1,FALSE
 cross-test5_cnn_sdxl-0761,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0762,TF,FALSE,1,0,0,FALSE
@@ -5830,6 +5844,7 @@ cross-test5_cnn_sdxl-0841,FT,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0842,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0843,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0844,FT,FALSE,1,0,0,FALSE
+cross-test5_cnn_sdxl-0845,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0846,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0847,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0848,TF,FALSE,1,1,1,FALSE
@@ -5882,6 +5897,7 @@ cross-test5_cnn_sdxl-0894,TF,FALSE,0,1,1,FALSE
 cross-test5_cnn_sdxl-0895,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0896,FT,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0897,FT,FALSE,1,0,0,FALSE
+cross-test5_cnn_sdxl-0898,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0899,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0900,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0901,FT,FALSE,1,0,0,FALSE
@@ -5907,6 +5923,7 @@ cross-test5_cnn_sdxl-0920,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0921,TF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0922,FT,FALSE,1,1,1,FALSE
 cross-test5_cnn_sdxl-0923,TT,TRUE,0,0,0,TRUE
+cross-test5_cnn_sdxl-0924,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0925,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0926,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0927,TT,TRUE,1,0,0,FALSE
@@ -5928,6 +5945,7 @@ cross-test5_cnn_sdxl-0942,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0943,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0944,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0945,TF,FALSE,0,0,0,TRUE
+cross-test5_cnn_sdxl-0946,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0947,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0948,TT,TRUE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0949,TF,FALSE,1,0,0,FALSE
@@ -5936,6 +5954,7 @@ cross-test5_cnn_sdxl-0951,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0952,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0953,FT,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0954,FT,FALSE,1,0,0,FALSE
+cross-test5_cnn_sdxl-0955,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0956,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0957,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0958,TF,FALSE,0,0,0,TRUE
@@ -5961,6 +5980,7 @@ cross-test5_cnn_sdxl-0977,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0978,TT,TRUE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0979,FF,FALSE,1,1,0,FALSE
 cross-test5_cnn_sdxl-0980,TT,TRUE,0,0,0,TRUE
+cross-test5_cnn_sdxl-0981,TF,FALSE,0,1,0,FALSE
 cross-test5_cnn_sdxl-0982,FF,FALSE,1,0,0,FALSE
 cross-test5_cnn_sdxl-0983,TF,FALSE,0,0,0,TRUE
 cross-test5_cnn_sdxl-0984,TF,FALSE,0,0,0,TRUE
@@ -6078,6 +6098,7 @@ ctx-test5_cnn_sdxl-0095,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0096,TT_x,FALSE,0,0,0,TRUE
 ctx-test5_cnn_sdxl-0097,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0098,TT_x,FALSE,0,0,1,FALSE
+ctx-test5_cnn_sdxl-0099,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0100,TT_x,FALSE,1,0,0,FALSE
 ctx-test5_cnn_sdxl-0101,TT_x,FALSE,1,1,1,FALSE
 ctx-test5_cnn_sdxl-0102,TT_x,FALSE,0,0,0,TRUE
@@ -6110,6 +6131,7 @@ ctx-test5_cnn_sdxl-0128,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0129,TT_x,FALSE,1,1,0,FALSE
 ctx-test5_cnn_sdxl-0130,TT_x,FALSE,0,1,0,FALSE
 ctx-test5_cnn_sdxl-0131,TT_x,FALSE,0,0,1,FALSE
+ctx-test5_cnn_sdxl-0132,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0133,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0134,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0135,TT_x,FALSE,0,0,1,FALSE
@@ -6139,6 +6161,7 @@ ctx-test5_cnn_sdxl-0158,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0159,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0160,TT_x,FALSE,0,1,1,FALSE
 ctx-test5_cnn_sdxl-0161,TT_x,FALSE,0,1,1,FALSE
+ctx-test5_cnn_sdxl-0162,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0163,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0164,TT_x,FALSE,0,1,1,FALSE
 ctx-test5_cnn_sdxl-0165,TT_x,FALSE,0,0,1,FALSE
@@ -6148,6 +6171,7 @@ ctx-test5_cnn_sdxl-0168,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0169,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0170,TT_x,FALSE,1,1,1,FALSE
 ctx-test5_cnn_sdxl-0171,TT_x,FALSE,0,0,1,FALSE
+ctx-test5_cnn_sdxl-0172,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0173,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0174,TT_x,FALSE,0,1,1,FALSE
 ctx-test5_cnn_sdxl-0175,TT_x,FALSE,1,0,1,FALSE
@@ -6195,6 +6219,7 @@ ctx-test5_cnn_sdxl-0216,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0217,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0218,TT_x,FALSE,0,0,0,TRUE
 ctx-test5_cnn_sdxl-0219,TT_x,FALSE,0,0,0,TRUE
+ctx-test5_cnn_sdxl-0220,TT_x,FALSE,0,0,0,TRUE
 ctx-test5_cnn_sdxl-0221,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0222,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0223,TT_x,FALSE,0,0,0,TRUE
@@ -6222,4 +6247,5 @@ ctx-test5_cnn_sdxl-0244,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0245,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0246,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0247,TT_x,FALSE,0,0,1,FALSE
+ctx-test5_cnn_sdxl-0248,TT_x,FALSE,0,0,1,FALSE
 ctx-test5_cnn_sdxl-0249,TT_x,FALSE,1,0,1,FALSE
