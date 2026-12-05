@@ -1,0 +1,168 @@
+{
+  "dataset_commit": "e5ac47f2c47dff45142e3d92298ac1db88bbb76f",
+  "test_rows": 6250,
+  "snapshot": "colab2/middle_result",
+  "snapshot_stage_counts": {
+    "code": 2080
+  },
+  "environment": {
+    "revisions": {
+      "code": {
+        "repo": "aimagelab/CoDE",
+        "revision": "c2a0c9216cd8b96e91927848cb461ecbdfc5a329"
+      }
+    },
+    "device": "cuda",
+    "gpu": "Tesla T4",
+    "threads": 4,
+    "torch": "2.14.1+cu130",
+    "packages": {
+      "torchvision": "0.29.1+cu130",
+      "transformers": "4.57.6",
+      "Pillow": "11.3.0",
+      "scikit-learn": "1.6.1",
+      "joblib": "1.6.0"
+    },
+    "code": "2613b711bbf564506b501f0b1e6c2a27499b3bbdf1b68289825ad9c5c32bdc48"
+  },
+  "module1": {
+    "threshold": 0.05997815470689346,
+    "unique_images": {
+      "n": 2080,
+      "actual_real_pred_real": 574,
+      "actual_real_pred_ai": 256,
+      "actual_ai_pred_real": 178,
+      "actual_ai_pred_ai": 1072,
+      "accuracy": 0.7913461538461538,
+      "ai_precision": 0.8072289156626506,
+      "ai_recall": 0.8576,
+      "ai_f1": 0.8316524437548487
+    },
+    "repeated_items": {
+      "n": 6250,
+      "actual_real_pred_real": 2463,
+      "actual_real_pred_ai": 1287,
+      "actual_ai_pred_real": 356,
+      "actual_ai_pred_ai": 2144,
+      "accuracy": 0.73712,
+      "ai_precision": 0.6248907024191198,
+      "ai_recall": 0.8576,
+      "ai_f1": 0.7229809475636486
+    }
+  },
+  "module2": {
+    "status": "partial",
+    "source": "outputs/official-exa-test",
+    "official_commit": "e5ac47f2c47dff45142e3d92298ac1db88bbb76f",
+    "test_csv_sha256": "7650976c131a0819714e77b86e11dd2b54600f1cbcebd4cb029046073e88ee21",
+    "backend": "Exa /answer",
+    "method": "Exa web search and service-side LLM verdict generation, followed by local citation validation",
+    "prompt_sha256": "b9662b6075a3fda414f4c6c466c0e8ccaf524ed0fe9bf1170f78c05ca2d57913",
+    "expected_rows": 6250,
+    "text_binary_rule": {
+      "SUPPORTED": "T",
+      "REFUTED": "F",
+      "INSUFFICIENT_EVIDENCE": "F"
+    },
+    "missing_response_is_unclassified": true,
+    "evidence_protocols": {
+      "verified_urls": 13,
+      "citation_numbers": 1637
+    },
+    "completed_rows": 6216,
+    "unique_captions": 1660,
+    "completed_captions": 1650,
+    "required_uncached_credits_usd": "0.050",
+    "no_citation_downgrades": 124,
+    "verdicts": {
+      "SUPPORTED": 1001,
+      "INSUFFICIENT_EVIDENCE": 276,
+      "REFUTED": 373
+    },
+    "row_accuracy": 0.8325289575289575,
+    "attempts_this_run": 1628,
+    "total_attempts": 1722,
+    "attempt_cap": 1850,
+    "complete": false,
+    "blocker": null,
+    "response_errors": {
+      "Exa selected citation number outside API citation list": 7,
+      "Exa selected excluded evidence": 3
+    },
+    "correct": 5175,
+    "unclassified_rows": 34,
+    "unclassified_captions": 10,
+    "confusion_matrix": {
+      "T": {
+        "T": 3411,
+        "F": 315,
+        "UNCLASSIFIED": 24
+      },
+      "F": {
+        "T": 726,
+        "F": 1764,
+        "UNCLASSIFIED": 10
+      }
+    }
+  },
+  "module3": {
+    "selection": "official labels: is_ai=0 and text_fake=0",
+    "model": "jinaai/jina-clip-v2",
+    "revision": "main",
+    "device": "cpu",
+    "source": "outputs/official-jina-clip-v2",
+    "criterion": "TT_x if score < threshold, else TT",
+    "threshold": 0.16283121705055237,
+    "threshold_selected_on": "official validation split",
+    "validation": {
+      "threshold": 0.16283121705055237,
+      "threshold_rule": "TT_x if score < threshold, else TT",
+      "max_validation_tt_error": 0.05,
+      "confusion": {
+        "TT": {
+          "TT": 1114,
+          "TT_x": 58
+        },
+        "TT_x": {
+          "TT": 650,
+          "TT_x": 522
+        }
+      },
+      "accuracy": 0.6979522184300341,
+      "roc_auc": 0.8830279036447716,
+      "threshold_fitted_on_reported_split": true
+    },
+    "pairs_completed": 2500,
+    "pairs_total": 2500,
+    "correct": 1813,
+    "accuracy": 0.7252,
+    "by_true_type": {
+      "TT": {
+        "total": 1250,
+        "correct": 1076,
+        "accuracy": 0.8608
+      },
+      "TT_x": {
+        "total": 1250,
+        "correct": 737,
+        "accuracy": 0.5896
+      }
+    },
+    "confusion_matrix": {
+      "TT": {
+        "TT": 1076,
+        "TT_x": 174
+      },
+      "TT_x": {
+        "TT": 513,
+        "TT_x": 737
+      }
+    },
+    "evidence_review": {
+      "candidates": 911,
+      "pending": 911,
+      "accuracy": null
+    }
+  },
+  "integrated_test_metrics": null
+}
