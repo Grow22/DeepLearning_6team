@@ -111,6 +111,9 @@ def make_data(tmp_path):
           [{"image_id": f"{s}-{i:05d}", "pred": int(i >= 4 or i == 0), "score": 0.5} for i in range(8)])
     write(data / "commfor" / "preds_commfor384_texture.csv", ["image_id", "pred", "score"],  # 기본 위치
           [{"image_id": f"{s}-{i:05d}", "pred": int(i >= 4), "score": 0.25} for i in range(8)])
+    # 여러 조각 평균(Exp 6)은 AI 사진 4번(FT 문항)을 놓친다고 해 둔다 (Exp 5와 다른 열인지 보려고)
+    write(data / "commfor" / "preds_commfor384_multicrop.csv", ["image_id", "pred", "score"],  # 기본 위치
+          [{"image_id": f"{s}-{i:05d}", "pred": int(i >= 5), "score": 0.125} for i in range(8)])
     texts = ["Event 0 true caption.", "Event 2 true caption.", "Event 2 made-up caption.", "Event 1 made-up caption."]
     fc_fields = ["text_id", "source", "label_fake", "verdict", "p_false", "searches"]
 
@@ -131,16 +134,18 @@ def test_main_end_to_end(tmp_path):
     with open(out / "unified_predictions.csv", newline="", encoding="utf-8") as f:
         rows = {r["item_id"]: r for r in csv.DictReader(f)}
     assert list(next(iter(rows.values()))) == ue.PRED_FIELDS and "caption" not in (out / "unified_predictions.csv").read_text()
-    got = {k: [r[e] for e in ("exp1", "exp2", "exp3", "exp4", "exp5")] for k, r in rows.items()}
-    assert got == {"i-TT": ["TRUE", "TRUE", "TRUE", "FALSE", "TRUE"],  # 가운데 조각만 진짜 사진을 AI로 봄
-                   "i-TTx": ["TRUE", "FALSE", "FALSE", "FALSE", "FALSE"],  # 맥락 모듈이 있어야 잡음
-                   "i-TF": ["FALSE", "FALSE", "TRUE", "FALSE", "FALSE"],   # 검색 없이는 놓침
-                   "i-FT": ["TRUE", "TRUE", "TRUE", "FALSE", "FALSE"],     # UnivFD는 놓치고 CommFor는 잡음
-                   "i-FF": ["FALSE"] * 5}
+    got = {k: [r[e] for e in ("exp1", "exp2", "exp3", "exp4", "exp5", "exp6")] for k, r in rows.items()}
+    assert got == {"i-TT": ["TRUE", "TRUE", "TRUE", "FALSE", "TRUE", "TRUE"],  # 가운데 조각만 진짜 사진을 AI로 봄
+                   "i-TTx": ["TRUE", "FALSE", "FALSE", "FALSE", "FALSE", "FALSE"],  # 맥락 모듈이 있어야 잡음
+                   "i-TF": ["FALSE", "FALSE", "TRUE", "FALSE", "FALSE", "FALSE"],   # 검색 없이는 놓침
+                   "i-FT": ["TRUE", "TRUE", "TRUE", "FALSE", "FALSE", "TRUE"],     # UnivFD·Exp 6은 놓치고 CommFor는 잡음
+                   "i-FF": ["FALSE"] * 6}
     assert rows["i-TTx"]["context"] == "MISMATCH" and rows["i-TT"]["context"] == "MATCH"
     assert rows["i-FT"]["image_univfd"] == "REAL" and rows["i-FT"]["image_commfor"] == "FAKE"
     assert rows["i-TT"]["image_commfor"] == "FAKE" and rows["i-TT"]["image_commfor_texture"] == "REAL"
     assert rows["i-TT"]["commfor_texture_score"] == "0.250000"
+    assert rows["i-FT"]["image_commfor_multicrop"] == "REAL" and rows["i-FF"]["image_commfor_multicrop"] == "FAKE"
+    assert rows["i-TT"]["commfor_multicrop_score"] == "0.125000"
     ctx = json.loads((out / "unified_context.json").read_text(encoding="utf-8"))
     assert ctx["val_accuracy"] == 1.0 and 0 < ctx["threshold"] <= 1 and ctx["val_items"] == 4  # TF는 빼고 고름
     assert (data / "unified_eval" / "text_features.npz").exists()  # 글 특징은 다시 쓰려고 저장

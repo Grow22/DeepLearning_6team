@@ -1,0 +1,20 @@
+{
+  "model": "OwensLab/commfor-model-384 (numpy, commfor_numpy.py)",
+  "photos": "무늬가 많은 256×256 조각 5개 (첫 조각 = Exp 5 조각, 가운데 60% 안, 16px 간격, 서로 넓이 50% 넘게 안 겹치게, 모자라면 무늬 순서로 채움), JPEG 95",
+  "crops": 5,
+  "max_overlap": 0.5,
+  "aggregation": "조각 로짓 평균 → 시그모이드",
+  "threshold": 0.000203603323565,
+  "threshold_rule": "validation 정확도 최대, 점수 ≥ 기준값이면 AI (Exp 4·5·YuMin best_threshold와 같음)",
+  "val_accuracy": 0.8046075085324232,
+  "val_images": 2344,
+  "test_images": 2500,
+  "test_accuracy": 0.7836,
+  "val_full_crops_share": 0.9889078498293515,
+  "test_full_crops_share": 1.0,
+  "parity_with_exp5": {
+    "images": 20,
+    "max_abs_logit_diff": 3.4767744239161402e-12,
+    "rule": "|로짓 차이| ≤ 0.001"
+  }
+}

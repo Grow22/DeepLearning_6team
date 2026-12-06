@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""통일 평가 세트(시험 6,250문항, 5종류)에서 우리 아키텍처 실험 Exp 1–5 (팀 실험 계획의 공통 아키텍처).
+"""통일 평가 세트(시험 6,250문항, 5종류)에서 우리 아키텍처 실험 Exp 1–6 (팀 실험 계획의 공통 아키텍처).
 
 판정 흐름 (실험 계획 PDF): 모듈 1 사진 진위와 모듈 2 글 사실 여부를 보고, 둘 다 진짜일 때만 모듈 3 맥락을 본다.
 하나라도 걸리면 FALSE, 셋 다 통과하면 TRUE.
     모듈 1 사진  UnivFD (univfd_normalized.py) 또는 CommFor 384 (commfor_norm.py: 가운데 조각, commfor_texture.py: 무늬가
-                 가장 많은 조각). 기준값은 모두 validation에서 고른 값
+                 가장 많은 조각, commfor_multicrop.py: 무늬가 많은 조각 5개의 평균). 기준값은 모두 validation에서 고른 값
     모듈 2 글    Claude Haiku 5.5 판정 (factcheck.py). 거짓일 확률 0.5 이상이면 거짓. 웹 검색 있음/없음
     모듈 3 맥락  CLIP ViT-L/14 사진 특징과 글 특징의 코사인 유사도가 기준값보다 낮으면 안 맞음.
                  사진은 원본을 쓴다 (정규화 사진은 가운데 256×256만 남아 글과 맞춰 볼 내용이 잘린다.
@@ -16,12 +16,14 @@
     Exp 3  UnivFD + Claude(검색 없이) + CLIP 맥락  웹 검색 효과
     Exp 4  CommFor + Claude(웹 검색) + CLIP 맥락   사진 모델 효과
     Exp 5  Exp 4에서 1단계 조각만 무늬가 가장 많은 곳으로 (가운데 대신)   조각 위치 효과 (Exp 4와 비교)
+    Exp 6  Exp 5에서 1단계 조각만 1개 → 무늬가 많은 5개의 로짓 평균으로      조각 수 효과 (Exp 5와 비교)
 
 실행 (저장소 맨 위 폴더에서):
     python data_preparation/prepare_all.py          # unified_test.csv, unified_val.csv
     python results/장성준/univfd_normalized.py      # 사진 특징과 UnivFD 점수
     python results/장성준/commfor_norm.py threshold   # Exp 4 CommFor 판정 (기준값은 정규화 validation에서, commfor_norm.py 참고)
     python results/장성준/commfor_texture.py score && python results/장성준/commfor_texture.py threshold   # Exp 5
+    python results/장성준/commfor_multicrop.py score && python results/장성준/commfor_multicrop.py threshold   # Exp 6
     python results/장성준/unified_eval.py
 글 판정은 저장소에 있는 factcheck_scores.csv(웹 검색), factcheck_nosearch_scores.csv(검색 없이)를 쓴다.
 결과:
@@ -53,9 +55,10 @@ TYPES = ["TT", "TT_x", "TF", "FT", "FF"]
 # 이름: (사진 판정기, 글 판정, 맥락 모듈 사용)
 EXPERIMENTS = {"exp1": ("univfd", "search", False), "exp2": ("univfd", "search", True),
                "exp3": ("univfd", "nosearch", True), "exp4": ("commfor", "search", True),
-               "exp5": ("commfor_texture", "search", True)}
+               "exp5": ("commfor_texture", "search", True), "exp6": ("commfor_multicrop", "search", True)}
 PRED_FIELDS = ["item_id", "split", "type", "label", "image_id", "text_id", "univfd_score", "image_univfd",
                "commfor_score", "image_commfor", "commfor_texture_score", "image_commfor_texture",
+               "commfor_multicrop_score", "image_commfor_multicrop",
                "p_false_search", "text_search", "p_false_nosearch", "text_nosearch", "cosine", "context", *EXPERIMENTS]
 
 
@@ -127,13 +130,15 @@ def original_photo_features(items: list[dict], data: Path, image_model) -> dict[
 
 
 def main(argv: list[str] | None = None, text_encoder=None, image_model=None) -> int:
-    parser = argparse.ArgumentParser(description="통일 평가 세트에서 Exp 1–5 (사진·글·맥락 모듈)")
+    parser = argparse.ArgumentParser(description="통일 평가 세트에서 Exp 1–6 (사진·글·맥락 모듈)")
     parser.add_argument("--data", default=str(REPO_ROOT / "data"))
     parser.add_argument("--image-dir", default=None, help="univfd_normalized.py 결과 폴더 (기본: data/univfd_norm)")
     parser.add_argument("--commfor", default=None,
                         help="CommFor 판정 (image_id, pred, score). 기본: data/commfor/preds_commfor384_normval_norm.csv")
     parser.add_argument("--commfor-texture", default=None,
                         help="Exp 5 CommFor 판정 (무늬 조각). 기본: data/commfor/preds_commfor384_texture.csv")
+    parser.add_argument("--commfor-multicrop", default=None,
+                        help="Exp 6 CommFor 판정 (무늬 조각 5개 평균). 기본: data/commfor/preds_commfor384_multicrop.csv")
     parser.add_argument("--factcheck", default=str(HERE / "factcheck_scores.csv"), help="글 판정 (웹 검색)")
     parser.add_argument("--factcheck-nosearch", default=str(HERE / "factcheck_nosearch_scores.csv"), help="글 판정 (검색 없이)")
     parser.add_argument("--out", default=str(REPO_ROOT / "reports" / "data"))
@@ -146,11 +151,14 @@ def main(argv: list[str] | None = None, text_encoder=None, image_model=None) -> 
     image_dir = Path(args.image_dir) if args.image_dir else data / "univfd_norm"
     commfor_csv = Path(args.commfor) if args.commfor else data / "commfor" / "preds_commfor384_normval_norm.csv"
     texture_csv = Path(args.commfor_texture) if args.commfor_texture else data / "commfor" / "preds_commfor384_texture.csv"
+    multicrop_csv = (Path(args.commfor_multicrop) if args.commfor_multicrop
+                     else data / "commfor" / "preds_commfor384_multicrop.csv")
     need = {"통일 시험 세트": (data / "ai_photos" / "unified_test.csv", "python data_preparation/prepare_all.py"),
             "통일 validation 세트": (data / "ai_photos" / "unified_val.csv", "python data_preparation/prepare_all.py"),
             "UnivFD 점수": (image_dir / "scores.csv", "python results/장성준/univfd_normalized.py"),
             "CommFor 판정": (commfor_csv, "python results/장성준/commfor_norm.py threshold"),
             "CommFor 판정(무늬 조각)": (texture_csv, "python results/장성준/commfor_texture.py score 와 threshold"),
+            "CommFor 판정(무늬 조각 5개)": (multicrop_csv, "python results/장성준/commfor_multicrop.py score 와 threshold"),
             "글 판정(웹 검색)": (Path(args.factcheck), "python results/장성준/factcheck.py --export …"),
             "글 판정(검색 없이)": (Path(args.factcheck_nosearch), "python results/장성준/factcheck.py --no-search --export …")}
     for name, (path, hint) in need.items():
@@ -165,11 +173,13 @@ def main(argv: list[str] | None = None, text_encoder=None, image_model=None) -> 
     univfd = {r["image_id"]: float(r["score"]) for r in read_csv(image_dir / "scores.csv")}
     commfor = {r["image_id"]: (int(r["pred"]), float(r["score"])) for r in read_csv(commfor_csv)}
     texture = {r["image_id"]: (int(r["pred"]), float(r["score"])) for r in read_csv(texture_csv)}
+    multicrop = {r["image_id"]: (int(r["pred"]), float(r["score"])) for r in read_csv(multicrop_csv)}
     fact = {"search": {r["text_id"]: float(r["p_false"]) for r in read_csv(Path(args.factcheck))},
             "nosearch": {r["text_id"]: float(r["p_false"]) for r in read_csv(Path(args.factcheck_nosearch))}}
     require(test, univfd, "image_id", "UnivFD 점수", "python results/장성준/univfd_normalized.py 를 실행해 주세요.")
     require(test, commfor, "image_id", "CommFor 판정", "--commfor 파일을 확인해 주세요.")
     require(test, texture, "image_id", "CommFor 판정(무늬 조각)", "--commfor-texture 파일을 확인해 주세요.")
+    require(test, multicrop, "image_id", "CommFor 판정(무늬 조각 5개)", "--commfor-multicrop 파일을 확인해 주세요.")
     require(test, fact["search"], "text_id", "글 판정(웹 검색)",
             "python results/장성준/factcheck.py 를 실행하고 --export 로 저장해 주세요.")
     require(test, fact["nosearch"], "text_id", "글 판정(검색 없이)",
@@ -201,7 +211,8 @@ def main(argv: list[str] | None = None, text_encoder=None, image_model=None) -> 
     print("[3/3] 실험별 최종 판정", flush=True)
     image_fake = {"univfd": np.array([univfd[r["image_id"]] >= head["threshold"] for r in test]),
                   "commfor": np.array([commfor[r["image_id"]][0] == 1 for r in test]),
-                  "commfor_texture": np.array([texture[r["image_id"]][0] == 1 for r in test])}
+                  "commfor_texture": np.array([texture[r["image_id"]][0] == 1 for r in test]),
+                  "commfor_multicrop": np.array([multicrop[r["image_id"]][0] == 1 for r in test])}
     text_false = {m: np.array([fact[m][r["text_id"]] >= TEXT_THRESHOLD for r in test]) for m in fact}
     mismatch = np.array([r["cosine"] < threshold for r in test])
     preds = {e: verdict(image_fake[img], text_false[txt_mode], mismatch if ctx else None)
@@ -219,6 +230,8 @@ def main(argv: list[str] | None = None, text_encoder=None, image_model=None) -> 
                 "image_commfor": "FAKE" if image_fake["commfor"][k] else "REAL",
                 "commfor_texture_score": f"{texture[r['image_id']][1]:.6f}",
                 "image_commfor_texture": "FAKE" if image_fake["commfor_texture"][k] else "REAL",
+                "commfor_multicrop_score": f"{multicrop[r['image_id']][1]:.6f}",
+                "image_commfor_multicrop": "FAKE" if image_fake["commfor_multicrop"][k] else "REAL",
                 "p_false_search": fact["search"][r["text_id"]], "text_search": "FALSE" if text_false["search"][k] else "TRUE",
                 "p_false_nosearch": fact["nosearch"][r["text_id"]],
                 "text_nosearch": "FALSE" if text_false["nosearch"][k] else "TRUE",

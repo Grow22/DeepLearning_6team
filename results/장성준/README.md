@@ -404,11 +404,14 @@ python results/장성준/final_verdict.py           # 최종 판정
 | `match_clip.py` | 글이 사진과 맞는지 판정 |
 | `ocr_cards.py` | 카드 글자 읽기 |
 | `final_verdict.py` | 세 판정을 합친 최종 판정 |
-| `unified_eval.py` | 통일 평가 세트에서 Exp 1–5 (사진·글·맥락 모듈을 팀 공통 아키텍처로 합친 판정) |
+| `unified_eval.py` | 통일 평가 세트에서 Exp 1–6 (사진·글·맥락 모듈을 팀 공통 아키텍처로 합친 판정) |
 | `commfor_texture.py` | Exp 5: 사진에서 무늬가 가장 많은 256×256 조각을 골라 CommFor로 판정, 기준값은 Validation에서 |
+| `commfor_multicrop.py` | Exp 6: 무늬가 많은 256×256 조각 5개(첫 조각 = Exp 5 조각)의 CommFor 로짓을 평균해 판정, 기준값은 Validation에서 |
 | `commfor_numpy.py` | CommFor 384를 torch 없이 numpy로 계산 (시연 프로그램과 같은 코드) |
 | `commfor384_texture_scores.csv` | Exp 5 사진 점수 (사진마다 고른 조각 위치, 무늬 양, AI일 확률) |
 | `commfor_texture_threshold.json` | Exp 5 기준값, Validation·시험 정확도, Exp 4 점수와 같게 나오는지 확인한 결과 |
+| `commfor384_multicrop_scores.csv` | Exp 6 사진 점수 (사진마다 고른 조각 5개의 위치·무늬 양·로짓, 로짓 평균, AI일 확률) |
+| `commfor_multicrop_threshold.json` | Exp 6 기준값, Validation·시험 정확도, 첫 조각이 Exp 5 점수와 같게 나오는지 확인한 결과 |
 | `edit_strength.py` | 편집 강도 실험 (편집을 한 가지씩 세게 해서 사진 판정) |
 | `yolo_crop.py` | YOLO로 카드에서 사진 위치를 찾아 사진 판정 |
 | `score_cards.py` | 사진 판정 채점 (어떤 판정 도구든 점수 파일만 있으면) |
