@@ -183,6 +183,31 @@ def score(data: Path, out: Path, exp5_csv: Path, parity: int, det=None, part: st
     return 0
 
 
+def count_scores(rows: list[dict], k: int) -> dict[str, float]:
+    """사진마다 앞에서부터 k개 조각(조각이 k개보다 적으면 있는 만큼)의 로짓 평균 → 점수."""
+    out = {}
+    for r in rows:
+        z = [float(x) for x in r["logits"].split(";")][:k]
+        out[r["image_id"]] = sigmoid(sum(z) / len(z))
+    return out
+
+
+def predictions_by_count(rows: list[dict], max_k: int = K) -> dict[int, dict]:
+    """조각 수 1~max_k마다 기준값을 validation에서 다시 골라 낸 시험 사진 판정.
+
+    Exp 6 결과를 본 뒤의 분석용이다 (조각 수를 고르는 데 쓰지 않는다). k = 1은 Exp 5, k = K는 Exp 6과 같다.
+    """
+    val = [r for r in rows if r["split"] == "validation"]
+    test = [r for r in rows if r["split"] in TEST_SPLITS]
+    out = {}
+    for k in range(1, max_k + 1):
+        s = count_scores(rows, k)
+        t = best_threshold([int(r["label"]) for r in val], [s[r["image_id"]] for r in val])
+        out[k] = {"threshold": t, "preds": {r["image_id"]: int(s[r["image_id"]] >= t) for r in test},
+                  "labels": {r["image_id"]: int(r["label"]) for r in test}}
+    return out
+
+
 def threshold(scores_csv: Path, preds_csv: Path, info_json: Path) -> int:
     rows = read_csv(scores_csv)
     val = [r for r in rows if r["split"] == "validation"]

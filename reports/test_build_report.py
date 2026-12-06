@@ -182,9 +182,10 @@ def test_unified_table_uses_pdf_metrics_and_adds_baseline_gap_only_when_given():
     table = br.unified_table(s)
     header = table.splitlines()[0]
     assert header == ("| 실험 | 구성 | Accuracy | False Precision | False Recall | False F1 | Balanced Acc. | "
-                      "FPR (정상 오탐률) |")
+                      "1번 실수 (FPR) |")
     assert [r.split("|")[1].strip() for r in table.splitlines()[2:]] == [
-        "Exp 1", "**Exp 2**", "Exp 3", "Exp 4", "Exp 5", "Exp 6", "Always FALSE"]
+        "Exp 1", "Exp 2", "Exp 3", "Exp 4", "**Exp 5**", "Exp 6", "Always FALSE"]  # 굵게 = 최종 모델
+    assert "(최종)" in table.splitlines()[6] and "(메인)" not in table
     baseline = {r["item_id"]: ("TRUE" if r["type"] in ("TT", "TT_x", "TF") else "FALSE") for r in unified_rows()}
     s = br.unified_summary(unified_rows(), baseline)
     table = br.unified_table(s)
@@ -346,3 +347,69 @@ def test_commfor_values_show_threshold_and_validation_accuracy():
                            "test_accuracy": 0.7836})
     assert v == {"cf_threshold": "0.000295", "cf_val_accuracy": "76.54%", "cf_val_images": "2,344",
                  "cf_test_accuracy": "78.36%"}
+
+
+# ---------------------------------------------------------------------------
+# 조각 수별 분석 (Exp 6 결과를 본 뒤: 1~5개, 기준값은 k마다 validation에서)
+# ---------------------------------------------------------------------------
+def crop_rows():
+    """사진 p0(진짜)·p1(AI)를 쓰는 통일 세트 문항 4개."""
+    def item(item_id, image_id, label, kind, text, ctx):
+        return {"item_id": item_id, "image_id": image_id, "label": label, "type": kind,
+                "text_search": text, "context": ctx}
+    return [item("a", "p0", "TRUE", "TT", "TRUE", "MATCH"), item("b", "p1", "FALSE", "FT", "TRUE", "MATCH"),
+            item("c", "p0", "FALSE", "TT_x", "TRUE", "MISMATCH"), item("d", "p0", "FALSE", "TF", "FALSE", "MATCH")]
+
+
+def crop_by_count():
+    return {1: {"threshold": 0.3, "preds": {"p0": 0, "p1": 1}, "labels": {"p0": 0, "p1": 1}},
+            5: {"threshold": 0.2, "preds": {"p0": 1, "p1": 1}, "labels": {"p0": 0, "p1": 1}}}
+
+
+def test_crop_count_summary_runs_the_same_flow_as_the_pipeline():
+    s = br.crop_count_summary(crop_by_count(), crop_rows())
+    assert s[1]["Accuracy"] == 1.0 and s[1]["real_as_ai"] == 0.0 and s[1]["ai_as_ai"] == 1.0
+    assert s[5]["FPR"] == 1.0 and s[5]["Accuracy"] == 0.75  # 진짜 사진 p0를 AI로 보면 정상(TT) 문항이 틀림
+    assert s[5]["threshold"] == 0.2
+
+
+def test_crop_count_table_names_exp5_and_exp6_rows():
+    lines = br.crop_count_table(br.crop_count_summary(crop_by_count(), crop_rows())).splitlines()
+    assert lines[0].startswith("| 조각 수 | 기준값 |") and "1번 실수" in lines[0] and "2번 실수" in lines[0]
+    assert lines[2].startswith("| **1 (Exp 5)** |") and lines[3].startswith("| 5 (Exp 6) |")
+
+
+def test_crop_count_claims_check_the_ends_match_exp5_and_exp6_and_f1_keeps_falling():
+    def m(acc, f1, fpr, fnr):
+        return {"Accuracy": acc, "F1": f1, "FPR": fpr, "FNR": fnr}
+    summary = {1: m(0.85, 0.91, 0.50, 0.06), 2: m(0.849, 0.909, 0.503, 0.062), 5: m(0.84, 0.905, 0.56, 0.056)}
+    usum = {"metrics": {"exp5": m(0.85, 0.91, 0.50, 0.06), "exp6": m(0.84, 0.905, 0.56, 0.056)}}
+    assert [c for c, ok in br.claims_crop_count(summary, usum) if not ok] == []
+    summary[2]["F1"] = 0.92
+    assert [c for c, ok in br.claims_crop_count(summary, usum) if not ok] == ["조각을 늘릴수록(1→5) False F1이 계속 내려간다"]
+    summary[2]["F1"] = 0.909
+    usum["metrics"]["exp6"]["F1"] = 0.906
+    broken = [c for c, ok in br.claims_crop_count(summary, usum) if not ok]
+    assert len(broken) == 1 and "Exp 5·Exp 6" in broken[0]
+
+
+def test_baseline_claim_only_when_baseline_is_given():
+    s, split = fake_unified()
+    assert not [c for c, ok in br.claims_unified(s, split) if "Baseline" in c]
+    s["metrics"]["baseline"] = {"Accuracy": 0.796, "F1": 0.8835, "Balanced Accuracy": 0.539, "FPR": 0.889, "FNR": 0.033}
+    s["metrics"]["exp5"]["FNR"] = 0.061
+    assert [c for c, ok in br.claims_unified(s, split) if not ok] == []
+    for change in ({"F1": 0.893},   # Exp 5(0.895)보다는 낮아도 Always FALSE(0.889)보다 높으면 "F1이 Always FALSE보다 낮다"가 틀림
+                   {"FNR": 0.07},   # 2번 실수가 Exp 5보다 많으면 "2번 실수는 적다"가 틀림
+                   {"FPR": 0.40}):  # 1번 실수가 Exp 5(0.42)보다 적으면 틀림
+        base = dict(s["metrics"]["baseline"])
+        s["metrics"]["baseline"].update(change)
+        broken = [c for c, ok in br.claims_unified(s, split) if not ok]
+        assert len(broken) == 1 and "Baseline" in broken[0], change
+        s["metrics"]["baseline"] = base
+
+
+def test_unified_values_include_the_miss_rate_for_the_2nd_error():
+    v = br.unified_values(br.unified_summary(unified_rows()), {"threshold": 0.2, "val_accuracy": 0.8, "val_items": 4},
+                          {"test1_nyt_mj": 0.1, "test2_bbc_dalle": 0.4})
+    assert v["u_exp1_fnr"] == "25.00%" and v["u_exp2_fnr"] == "0.00%"  # Exp 1은 FALSE 8개 중 TT_x 2개를 놓침

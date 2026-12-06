@@ -227,3 +227,21 @@ def test_threshold_picks_on_validation_only(tmp_path):
     assert meta["threshold"] == 0.004 and meta["val_images"] == 4 and meta["test_images"] == 3
     assert meta["crops"] == 5 and meta["val_full_crops_share"] == 0.75 and meta["test_full_crops_share"] == 1.0
     assert math.isclose(meta["val_accuracy"], 1.0)
+
+
+def test_predictions_by_count_average_the_first_k_crops_and_pick_each_threshold_on_validation():
+    # 조각 수별 분석 (결과를 본 뒤의 분석): 앞에서부터 k개 로짓 평균, 기준값은 k마다 validation에서 다시 고름
+    def row(image_id, split, label, logits):
+        return {"image_id": image_id, "split": split, "label": str(label), "n_crops": str(len(logits)),
+                "logits": ";".join(str(z) for z in logits)}
+
+    rows = [row("v0", "validation", 0, [-6, 2, 2]), row("v1", "validation", 0, [-5, -5, -5]),
+            row("v2", "validation", 1, [-1, -1, -1]), row("v3", "validation", 1, [1, -9, -9]),
+            row("t0", "test1_nyt_mj", 0, [-4, 4, 4]), row("t1", "test1_nyt_mj", 1, [0])]  # t1은 조각 1개뿐
+    got = cm.predictions_by_count(rows, max_k=3)
+    assert list(got) == [1, 2, 3]
+    assert got[1]["threshold"] == pytest.approx(cm.sigmoid(-1))   # 1개: v2·v3만 AI → 기준값은 둘 중 작은 점수
+    assert got[1]["preds"] == {"t0": 0, "t1": 1} and got[1]["labels"] == {"t0": 0, "t1": 1}
+    assert got[2]["preds"]["t0"] == 1                              # 2개 평균이면 t0(0)이 AI 쪽으로 올라감
+    assert got[3]["preds"]["t1"] == 1                              # 조각이 적은 사진은 있는 만큼만 평균
+    assert set(got[3]) == {"threshold", "preds", "labels"}

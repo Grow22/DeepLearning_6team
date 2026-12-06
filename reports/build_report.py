@@ -174,14 +174,14 @@ def detector_table(ours: dict, qwen: dict | None) -> str:
 UNIFIED_TYPES = ["TT", "TT_x", "TF", "FT", "FF"]
 UNIFIED_TYPE_NAMES = {"TT": "TT 정상", "TT_x": "TT_x 맥락 불일치", "TF": "TF 거짓 글", "FT": "FT AI 사진", "FF": "FF 둘 다 가짜"}
 UNIFIED_EXPS = {"exp1": ("Exp 1", "사진 UnivFD + 글 Claude(웹 검색), 맥락 모듈 없음"),
-                "exp2": ("**Exp 2**", "Exp 1 + 맥락 CLIP (메인)"),
+                "exp2": ("Exp 2", "Exp 1 + 맥락 CLIP"),
                 "exp3": ("Exp 3", "Exp 2에서 웹 검색만 뺌"),
                 "exp4": ("Exp 4", "Exp 2에서 사진 판별만 CommFor로 바꿈"),
-                "exp5": ("Exp 5", "Exp 4에서 1단계 조각만 무늬가 가장 많은 곳으로 바꿈"),
+                "exp5": ("**Exp 5**", "Exp 4에서 1단계 조각만 무늬가 가장 많은 곳으로 바꿈 (최종)"),
                 "exp6": ("Exp 6", "Exp 5에서 1단계 조각만 1개 → 무늬가 많은 5개의 평균으로 바꿈")}
 # (머리글, 지표 이름). 실험 계획 PDF의 지표(Accuracy, False Precision·Recall·F1) + 불균형을 보는 지표 2개
 UNIFIED_COLS = [("Accuracy", "Accuracy"), ("False Precision", "Precision"), ("False Recall", "Recall"), ("False F1", "F1"),
-                ("Balanced Acc.", "Balanced Accuracy"), ("FPR (정상 오탐률)", "FPR")]
+                ("Balanced Acc.", "Balanced Accuracy"), ("1번 실수 (FPR)", "FPR")]
 
 
 def read_baseline(path: Path, col: str, ids: set) -> dict:
@@ -267,7 +267,49 @@ def claims_unified(summary: dict, split: dict) -> list[tuple[str, bool]]:
          "Accuracy·False F1·Balanced Accuracy가 떨어진다",
          m["exp6"]["Recall"] > m["exp5"]["Recall"] and m["exp6"]["FPR"] > m["exp5"]["FPR"]
          and all(m["exp6"][k] < m["exp5"][k] for k in ("Accuracy", "F1", "Balanced Accuracy"))),
-    ]
+    ] + ([("최종 모델 Exp 5는 Qwen Baseline보다 Accuracy·False F1이 높고 1번 실수(FPR)가 낮다. "
+           "Baseline은 2번 실수(FNR)가 Exp 5보다 적지만 False F1이 Always FALSE보다 낮다",
+           m["exp5"]["Accuracy"] > m["baseline"]["Accuracy"] and m["exp5"]["F1"] > m["baseline"]["F1"]
+           and m["exp5"]["FPR"] < m["baseline"]["FPR"] and m["baseline"]["FNR"] < m["exp5"]["FNR"]
+           and m["baseline"]["F1"] < m["always_false"]["F1"])] if "baseline" in m else [])
+
+
+def crop_count_summary(by_count: dict, rows: list[dict]) -> dict:
+    """조각 수별 분석: 사진 단계(진짜·AI 사진을 AI로 본 비율)와, 같은 흐름(사진·글 → 맥락)으로 낸 최종 지표.
+
+    by_count: commfor_multicrop.predictions_by_count 결과 {k: {threshold, preds, labels}} (시험 사진만).
+    rows: 통일 평가 세트 문항 (image_id, label, text_search, context).
+    """
+    truth = [r["label"] == "FALSE" for r in rows]
+    out = {}
+    for k, d in sorted(by_count.items()):
+        preds, labels = d["preds"], d["labels"]
+        real = [preds[i] for i, lab in labels.items() if lab == 0]
+        ai = [preds[i] for i, lab in labels.items() if lab == 1]
+        final = [bool(preds[r["image_id"]]) or r["text_search"] == "FALSE" or r["context"] == "MISMATCH" for r in rows]
+        out[k] = {"threshold": d["threshold"], "real_as_ai": sum(real) / len(real), "ai_as_ai": sum(ai) / len(ai),
+                  **binary_metrics(truth, final)}
+    return out
+
+
+def crop_count_table(summary: dict) -> str:
+    """조각 수(1 = Exp 5, 가장 큰 수 = Exp 6)마다 기준값·사진 단계·최종 지표."""
+    last = max(summary)
+    name = {1: "**1 (Exp 5)**", last: f"{last} (Exp 6)"}
+    header = ["조각 수", "기준값", "사진: 진짜를 AI로", "사진: AI를 AI로", "False F1", "Accuracy", "Balanced Acc.",
+              "1번 실수 (FPR)", "2번 실수 (FNR)"]
+    rows = [[name.get(k, str(k)), f"{s['threshold']:.3g}", pct(s["real_as_ai"]), pct(s["ai_as_ai"]), pct(s["F1"]),
+             pct(s["Accuracy"]), pct(s["Balanced Accuracy"]), pct(s["FPR"]), pct(s["FNR"])] for k, s in summary.items()]
+    return md_table(header, rows)
+
+
+def claims_crop_count(summary: dict, usum: dict) -> list[tuple[str, bool]]:
+    """조각 수 표 문장 확인: 양 끝(1개·가장 많이)이 Exp 5·6과 같고, 조각을 늘릴수록 False F1이 내려간다."""
+    m, ks = usum["metrics"], sorted(summary)
+    same = all(abs(summary[k][key] - m[e][key]) < 1e-12
+               for k, e in ((ks[0], "exp5"), (ks[-1], "exp6")) for key in ("Accuracy", "F1", "FPR", "FNR"))
+    return [("조각 수 표의 1개·5개 줄은 Exp 5·Exp 6과 같다", same),
+            ("조각을 늘릴수록(1→5) False F1이 계속 내려간다", all(summary[a]["F1"] > summary[b]["F1"] for a, b in zip(ks, ks[1:])))]
 
 
 def mcnemar(rows: list[dict], a: str, b: str) -> tuple[int, int, float]:
@@ -439,6 +481,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="Exp 4 CommFor 기준값 정보 (results/장성준/commfor_norm.py threshold 결과)")
     parser.add_argument("--texture-info", default=str(REPO_ROOT / "results" / "장성준" / "commfor_texture_threshold.json"),
                         help="Exp 5 기준값 정보 (results/장성준/commfor_texture.py threshold 결과)")
+    parser.add_argument("--multicrop-scores",
+                        default=str(REPO_ROOT / "results" / "장성준" / "commfor384_multicrop_scores.csv"),
+                        help="Exp 6 조각별 점수 (조각 수별 분석 표를 만든다)")
     parser.add_argument("--multicrop-info",
                         default=str(REPO_ROOT / "results" / "장성준" / "commfor_multicrop_threshold.json"),
                         help="Exp 6 기준값 정보 (results/장성준/commfor_multicrop.py threshold 결과)")
@@ -508,8 +553,11 @@ def main(argv: list[str] | None = None) -> int:
         writer.writerow(["model", *UNIFIED_TYPES])
         writer.writerows([k, *(round(acc[t], 6) for t in UNIFIED_TYPES)] for k, acc in usum["types"].items())
 
+    from commfor_multicrop import predictions_by_count  # 조각 수별 분석 (Exp 6 결과를 본 뒤, 기준값은 k마다 validation)
+    crop_summary = crop_count_summary(predictions_by_count(read_csv(Path(args.multicrop_scores))), unified)
     shares = shares_of(items)
-    failed = [c for c, ok in claims_of(ours, splits, shares, qwen) + claims_unified(usum, ctx_split) if not ok]
+    failed = [c for c, ok in claims_of(ours, splits, shares, qwen) + claims_unified(usum, ctx_split)
+              + claims_crop_count(crop_summary, usum) if not ok]
     if failed:
         raise SystemExit("보고서 문장이 결과와 맞지 않아요. reports/README_template.md를 고쳐 주세요:\n  - " + "\n  - ".join(failed))
     commfor_info = json.loads(Path(args.commfor_info).read_text(encoding="utf-8"))
@@ -520,12 +568,15 @@ def main(argv: list[str] | None = None) -> int:
     values = (report_values(head, ours, splits, shares, qwen) | unified_values(usum, ctx, ctx_split)
               | commfor_values(commfor_info) | texture_values(texture_info) | multicrop_values(multicrop_info)
               | {"mc45_exp4_only": num(only4), "mc45_exp5_only": num(only5), "mc45_p": f"{p45:.3f}",
-                 "mc56_exp5_only": num(only5b), "mc56_exp6_only": num(only6), "mc56_p": f"{p56:.3f}"})
+                 "mc56_exp5_only": num(only5b), "mc56_exp6_only": num(only6), "mc56_p": f"{p56:.3f}",
+                 "table_crop_count": crop_count_table(crop_summary)})
     template = Path(args.template).read_text(encoding="utf-8")
     try:
         readme = render(template, values)
     except KeyError as e:
-        hint = " 팀원 비교 부분은 --qwen 파일이 있어야 채울 수 있어요." if str(e).strip("'").startswith(("qwen", "table_qwen")) else ""
+        key = str(e).strip("'")
+        hint = (" 팀원 비교 부분은 --qwen 파일이 있어야 채울 수 있어요." if key.startswith(("qwen", "table_qwen")) else
+                " Baseline 비교 부분은 --baseline 파일이 있어야 채울 수 있어요." if key.startswith("u_baseline") else "")
         raise SystemExit(f"보고서 틀의 <<{str(e).strip(chr(39))}>> 자리에 넣을 값이 없어요.{hint}") from None
     Path(args.readme).write_text(readme, encoding="utf-8")
     print(f"완료: {args.readme}, {out}, 그림 {len(figures)}장")
@@ -580,7 +631,7 @@ def unified_values(usum: dict, ctx: dict, ctx_split: dict) -> dict:
     others = [x for s, x in ctx_split.items() if not s.startswith("test1")]
     v["ctx_tt_below_low"], v["ctx_tt_below_high"] = pct(min(others)), pct(max(others))
     keys = {"accuracy": "Accuracy", "precision": "Precision", "recall": "Recall", "f1": "F1",
-            "ba": "Balanced Accuracy", "fpr": "FPR"}
+            "ba": "Balanced Accuracy", "fpr": "FPR", "fnr": "FNR"}
     for name, m in usum["metrics"].items():
         short = "af" if name == "always_false" else name
         v.update({f"u_{short}_{k}": pct(m[key]) for k, key in keys.items()})
