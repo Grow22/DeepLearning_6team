@@ -33,6 +33,8 @@ flowchart LR
 
 ## 결과
 
+![Baseline(Qwen3-VL-2B)과 제안 모델(Exp 5)의 전체 지표와 뉴스 종류별 정확도 비교](assets/baseline_comparison.png)
+
 **통일 평가 세트 test 6,250문항** (양성 = FALSE)
 
 | 지표 | 항상 FALSE (참고) | Baseline (Qwen3-VL-2B) | **제안 모델 (Exp 5)** |
@@ -111,7 +113,8 @@ DeepLearning_6team/
 ├─ data_preparation/   데이터 받기, 평가 세트 만들기 (사진은 실행하면 data/에 받아짐)
 ├─ results/            팀원별 실험 결과
 ├─ demo/               시연 프로그램 (FastAPI 웹 화면)
-└─ presentation/       발표 시연 가이드 (맥북)
+├─ presentation/       발표 시연 가이드 (맥북)
+└─ assets/             README 그림 (make_figures.py로 다시 만듦)
 ```
 
 `data/`(받은 사진), API 키, 모델 가중치는 깃에 올리지 않는다.
