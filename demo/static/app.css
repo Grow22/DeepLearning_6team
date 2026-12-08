@@ -175,6 +175,7 @@ button { font: inherit; color: inherit; }
 .caption-ko { color: var(--ink-2); margin-top: 0.35rem; font-size: var(--s-16); max-width: 62ch; }
 .news-foot { flex: none; display: flex; align-items: center; gap: 0.7rem; }
 .outlet { font-weight: 800; font-size: var(--s-14); }
+.outlet:empty { display: none; }
 .run-tag { font-size: var(--s-12); font-weight: 700; color: var(--ink-2); background: var(--desk); border-radius: 999px; padding: 0.15rem 0.6rem; }
 .run-tag:empty { display: none; }
 .run-tag[data-live="1"] { color: var(--ours); background: #e3edfa; }

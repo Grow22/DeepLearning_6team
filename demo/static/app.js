@@ -730,7 +730,8 @@ function bindUpload() {
       onAccept: () => {
         restore();
         state.current = "__upload";
-        showNews({ imageUrl: image, caption: text, outlet: "직접 넣기", tag: RUN_TAG.now, live: true, canRerun: "edit" });
+        // 직접 넣은 뉴스는 출처·실시간 표시 없이 '다시 넣기' 버튼만 둔다 (위 사진 줄에서 이미 '직접 넣기'가 골라져 있음)
+        showNews({ imageUrl: image, caption: text, live: true, canRerun: "edit" });
       },
       onReject: (message) => { restore(); hint(message, true); },
     });
