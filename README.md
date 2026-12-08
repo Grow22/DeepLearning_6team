@@ -7,6 +7,10 @@
 우리 팀은 이 세 가지를 하나씩 검사하는 3단계 파이프라인을 만들고,
 멀티모달 LLM 하나에 사진과 캡션을 그대로 넣는 Baseline(Qwen3-VL-2B)과 비교했다.
 
+> **결과 요약** · 통일 평가 세트 test 6,250문항에서 Baseline 대비
+> Accuracy 79.60 → **85.10**, Balanced Accuracy 53.92 → **71.94**,
+> 실제 뉴스를 가짜로 보는 비율(FPR) 88.88 → **50.00**
+
 ## 최종 모델 (Exp 5)
 
 ```mermaid
@@ -23,13 +27,16 @@ flowchart LR
 
 1·2단계를 동시에 돌리고, 둘 다 통과한 뉴스만 3단계로 보낸다. 하나라도 걸리면 FALSE다.
 
-| 단계 | 모델 | FALSE로 보는 기준 | 설계 |
-|---|---|---|---|
-| 1 AI 생성 이미지 탐지 | Community Forensics 384 (공개 가중치, 추가 학습 없음) | AI 점수 ≥ 2.92×10⁻⁴ | 사진 가운데 60% 안에서 텍스처가 가장 풍부한 256×256 패치를 줄이지 않고 넣는다. 파일 형식·크기 차이로 맞히는 지름길을 막기 위해서다. |
-| 2 텍스트 사실 검증 | Claude Haiku 5.5 + 웹 검색 (최대 2회) | 거짓 확률 ≥ 0.5 | 원 기사를 찾아 누가·무엇을·언제·어디서·숫자를 캡션과 대조한다. |
-| 3 이미지–텍스트 정합성 | CLIP ViT-L/14 | 코사인 유사도 < 0.236 | 원본 사진과 캡션의 유사도로 같은 사건인지 본다. 한국어 캡션은 영어로 번역해 비교한다. |
+| 단계 | 모델 | FALSE 기준 |
+|---|---|---|
+| 1 AI 생성 이미지 탐지 | Community Forensics 384 (추가 학습 없음) | AI 점수 ≥ 2.92×10⁻⁴ |
+| 2 텍스트 사실 검증 | Claude Haiku 5.5 + 웹 검색 (최대 2회) | 거짓 확률 ≥ 0.5 |
+| 3 이미지–텍스트 정합성 | CLIP ViT-L/14 | 코사인 유사도 < 0.236 |
 
-임계값은 모두 validation에서 한 번 정하고 test에 그대로 썼다.
+- **1단계:** 사진 가운데 60% 안에서 텍스처가 가장 풍부한 256×256 패치를 줄이지 않고 넣는다. 파일 형식·크기 차이로 맞히는 지름길을 막기 위해서다.
+- **2단계:** 원 기사를 찾아 누가·무엇을·언제·어디서·숫자를 캡션과 대조한다.
+- **3단계:** 원본 사진과 캡션의 코사인 유사도로 같은 사건인지 본다. 한국어 캡션은 영어로 번역해 비교한다.
+- 임계값은 모두 validation에서 한 번 정하고 test에 그대로 썼다.
 
 ## 결과
 
@@ -58,24 +65,24 @@ flowchart LR
 
 - 시험 세트의 80%가 FALSE라서, 모든 문항을 FALSE라고만 답해도 Accuracy가 80%다. 그래서 Balanced Accuracy와 FPR을 함께 본다.
 - Baseline은 거의 모든 뉴스를 FALSE라고 답한다. 실제 뉴스의 88.88%를 가짜로 보고, F1은 항상 FALSE보다도 낮다.
-- Exp 5는 가짜를 놓치는 비율을 6.12%로 낮게 유지하면서, 실제 뉴스를 가짜로 보는 비율(FPR)을 50.00%로 줄였다. 남은 약점도 이 FPR이다.
+- Exp 5는 가짜를 놓치는 비율(FNR)을 6.12%로 낮게 유지하면서, 실제 뉴스를 가짜로 보는 비율(FPR)을 50.00%로 줄였다. 남은 약점도 이 FPR이다.
 
 **실험별로 바꾼 것** (같은 평가 세트, 자세한 내용은 [`univfd-claude-experiment` 브랜치 보고서](https://github.com/Grow22/DeepLearning_6team/tree/univfd-claude-experiment))
 
-| 비교 | 바꾼 것 | 결과 |
+| Exp | 바꾼 것 | 결과 |
 |---|---|---|
-| Exp 1 → 2 | 3단계 정합성(CLIP)을 넣음 | 맥락 불일치(TT_x) 탐지 48.48% → 93.76% |
-| Exp 2 → 3 | 2단계 웹 검색을 끔 | 거짓 텍스트(TF) 정확도 91.92% → 84.48%. 검색이 거짓 캡션을 더 잡는다. |
-| Exp 2 → 4 | 1단계 사진 모델 UnivFD → Community Forensics | FPR 60.32% → 54.48% |
-| Exp 4 → 5 | 1단계 패치를 중앙 → 텍스처가 가장 풍부한 곳으로 | FPR 54.48% → 50.00%, F1 90.60% → 90.98% (최고) |
-| Exp 5 → 6 | 1단계 패치를 1개 → 5개 평균으로 | FPR 50.00% → 56.08% (나빠짐) → Exp 5를 최종 모델로 둠 |
+| 1&nbsp;→&nbsp;2 | 3단계 정합성(CLIP)을 넣음 | 맥락 불일치(TT_x) 탐지 48.48% → 93.76% |
+| 2&nbsp;→&nbsp;3 | 2단계 웹 검색을 끔 | 거짓 텍스트(TF) 정확도 91.92% → 84.48%. 검색이 거짓 캡션을 더 잡는다. |
+| 2&nbsp;→&nbsp;4 | 1단계 사진 모델 UnivFD → Community Forensics | FPR 60.32% → 54.48% |
+| 4&nbsp;→&nbsp;5 | 1단계 패치를 중앙 → 텍스처가 가장 풍부한 곳으로 | FPR 54.48% → 50.00%, F1 90.60% → 90.98% (최고) |
+| 5&nbsp;→&nbsp;6 | 1단계 패치를 1개 → 5개 평균으로 | FPR 50.00% → 56.08%로 나빠짐. 그래서 Exp 5를 최종 모델로 둠 |
 
 ## 데이터
 
 [MiRAGeNews](https://huggingface.co/datasets/anson-huang/mirage-news)의 뉴스 사진·캡션과 AI 생성 사진·거짓 캡션으로
 팀 공통 **통일 평가 세트**를 만들었다. 위 표의 다섯 종류를 섞은 test 6,250문항, validation 5,860문항이다.
-사진은 라이선스 표시가 없어 저장소에 올리지 않았다. 아래 명령을 실행하면 각자 컴퓨터의 `data/`에 받아진다
-([자세히](data_preparation/README.md)).
+사진은 라이선스 표시가 없어 저장소에 올리지 않았다. 아래 명령을 실행하면 각자 컴퓨터의 `data/`에 받아진다.
+자세한 구성은 [data_preparation/README.md](data_preparation/README.md)에 있다.
 
 ```bash
 pip install huggingface_hub pyarrow pillow
@@ -96,15 +103,18 @@ python demo/app.py --key-file 키파일경로.txt    # 브라우저에서 http:/
 
 ## 팀원별 실험
 
-팀원마다 각자 고른 방법으로 같은 데이터를 판정하고 결과를 비교했다. 자세한 내용은 각 폴더와 브랜치에 있다.
+팀원마다 각자 고른 방법으로 같은 데이터를 판정하고 결과를 비교했다. 실험 보고서는 각자의 브랜치에, 결과 파일은 `results/` 아래 각자 폴더에 있다.
 
-| 팀원 | 한 일 | 결과 |
-|---|---|---|
-| 장성준 | 통일 평가 세트, 최종 파이프라인 Exp 1–6, 시연 프로그램 | [`univfd-claude-experiment` 브랜치](https://github.com/Grow22/DeepLearning_6team/tree/univfd-claude-experiment) · [results/장성준](results/장성준) · [demo](demo) |
-| 우유민 | 사진 판정 모델 비교(UnivFD·Community Forensics), RAG 텍스트 판정, 정합성 판정, 파이프라인 결합 | [results/yumin](results/yumin) |
-| 정한결 | CoDE 사진 판정 + Exa 웹 검색 캡션 검증 + Jina CLIP v2 정합성 | [results/정한결](results/정한결) |
-| 최영록 | MobileNetV2 사진 판정과 사진·캡션 짝 판정 | [results/최영록](results/최영록) |
-| 남규민 | Baseline: Qwen3-VL-2B 단독 판정, RAG·GenD 결합 비교 | [`qwen-mirage-experiment` 브랜치](https://github.com/Grow22/DeepLearning_6team/tree/qwen-mirage-experiment) |
+- **장성준** · 통일 평가 세트, 최종 파이프라인 Exp 1–6, 시연 프로그램
+  → [실험 보고서](https://github.com/Grow22/DeepLearning_6team/tree/univfd-claude-experiment) · [results/장성준](results/장성준) · [demo](demo)
+- **우유민** · 사진 판정 모델 비교(UnivFD·Community Forensics), RAG 텍스트 판정, 정합성 판정, 파이프라인 결합
+  → [results/yumin](results/yumin)
+- **정한결** · CoDE 사진 판정, Exa 웹 검색 캡션 검증, Jina CLIP v2 정합성
+  → [results/정한결](results/정한결)
+- **최영록** · MobileNetV2 사진 판정, 사진–캡션 짝 판정
+  → [results/최영록](results/최영록)
+- **남규민** · Baseline: Qwen3-VL-2B 단독 판정, RAG·GenD 결합 비교
+  → [실험 보고서](https://github.com/Grow22/DeepLearning_6team/tree/qwen-mirage-experiment)
 
 ## 저장소 구조
 

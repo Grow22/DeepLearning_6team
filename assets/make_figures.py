@@ -28,7 +28,7 @@ METRICS = [("accuracy", "Accuracy", ""), ("false_precision", "Precision", ""), (
 TYPES = [("TT", "실제 뉴스"), ("TT_x", "맥락 불일치"), ("TF", "거짓 텍스트"), ("FT", "AI 이미지"), ("FF", "둘 다 가짜")]
 
 DPI = 200
-BAR_PX, GAP_PX, ROUND_PX = 22, 2, 4   # 화면 크기 기준 (막대 22px, 막대 사이 2px, 끝 둥글기 4px)
+BAR_PX, GAP_PX, ROUND_PX = 24, 6, 4   # 화면 크기 기준 (막대 24px, 두 막대 사이 6px: 숫자끼리 겹치지 않게, 끝 둥글기 4px)
 
 
 def one_decimal(v):
@@ -66,27 +66,27 @@ def panel(ax, fig, title, groups, base_vals, ours_vals):
         xb, xo = i - g / 2 - w, i + g / 2
         rounded_bar(ax, xb, w, b, BASE, r)
         rounded_bar(ax, xo, w, o, OURS, r)
-        ax.text(xb + w / 2, b + 1.6, one_decimal(b), ha="center", va="bottom", fontsize=7.2, color=INK2)
-        ax.text(xo + w / 2, o + 1.6, one_decimal(o), ha="center", va="bottom", fontsize=8.2, color=INK, fontweight="bold")
+        ax.text(xb + w / 2, b + 1.6, one_decimal(b), ha="center", va="bottom", fontsize=8.2, color=INK2)
+        ax.text(xo + w / 2, o + 1.6, one_decimal(o), ha="center", va="bottom", fontsize=9.4, color=INK, fontweight="bold")
     ax.set_xticks(range(n))
     ax.set_xticklabels([""] * n)
     for i, (main, sub) in enumerate(groups):
-        ax.text(i, -6, main, ha="center", va="top", fontsize=8.6, color=INK, fontweight="bold")
+        ax.text(i, -6, main, ha="center", va="top", fontsize=9.8, color=INK, fontweight="bold")
         if sub:
-            ax.text(i, -14.5, sub, ha="center", va="top", fontsize=7.0, color=INK3)
+            ax.text(i, -16, sub, ha="center", va="top", fontsize=8.2, color=INK3)
     ax.set_yticks([0, 25, 50, 75, 100])
-    ax.tick_params(axis="y", length=0, labelsize=7.4, labelcolor=INK3, pad=4)
+    ax.tick_params(axis="y", length=0, labelsize=8.4, labelcolor=INK3, pad=4)
     ax.tick_params(axis="x", length=0)
     for side in ("top", "right", "left", "bottom"):
         ax.spines[side].set_visible(False)
-    ax.set_title(title, loc="left", fontsize=9.6, color=INK, fontweight="bold", pad=10)
+    ax.set_title(title, loc="left", fontsize=11, color=INK, fontweight="bold", pad=12)
 
 
 def main():
     plt.rcParams["font.family"] = "Noto Sans CJK KR"
     ours, base = load("exp5"), load("baseline")
-    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.6), dpi=DPI, gridspec_kw={"width_ratios": [6, 5], "wspace": 0.12})
-    fig.subplots_adjust(left=0.045, right=0.995, top=0.80, bottom=0.16)
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.0), dpi=DPI, gridspec_kw={"width_ratios": [6, 5], "wspace": 0.12})
+    fig.subplots_adjust(left=0.045, right=0.995, top=0.80, bottom=0.17)
     panel(axes[0], fig, "그림 1  전체 지표 (양성 = FALSE)",
           [(label, sub) for _, label, sub in METRICS],
           [base["metrics"][k] for k, _, _ in METRICS], [ours["metrics"][k] for k, _, _ in METRICS])
@@ -94,11 +94,11 @@ def main():
           [(label, key) for key, label in TYPES],
           [base["type_accuracy"][k] for k, _ in TYPES], [ours["type_accuracy"][k] for k, _ in TYPES])
     # 범례 (위 왼쪽) + 평가 세트
-    fig.text(0.045, 0.955, "■", color=BASE, fontsize=9, va="center")
-    fig.text(0.062, 0.955, f"Baseline (Qwen3-VL-2B)", color=INK2, fontsize=8.4, va="center")
-    fig.text(0.215, 0.955, "■", color=OURS, fontsize=9, va="center")
-    fig.text(0.232, 0.955, f"제안 모델 ({ours['name']})", color=INK2, fontsize=8.4, va="center")
-    fig.text(0.995, 0.955, "통일 평가 세트 test 6,250문항 (%)", color=INK3, fontsize=7.6, va="center", ha="right")
+    fig.text(0.045, 0.955, "■", color=BASE, fontsize=11, va="center")
+    fig.text(0.064, 0.955, "Baseline (Qwen3-VL-2B)", color=INK2, fontsize=9.8, va="center")
+    fig.text(0.245, 0.955, "■", color=OURS, fontsize=11, va="center")
+    fig.text(0.264, 0.955, f"제안 모델 ({ours['name']})", color=INK2, fontsize=9.8, va="center")
+    fig.text(0.995, 0.955, "통일 평가 세트 test 6,250문항 (%)", color=INK3, fontsize=8.8, va="center", ha="right")
     OUT.parent.mkdir(exist_ok=True)
     fig.savefig(OUT, dpi=DPI, facecolor="white")
     print("saved", OUT.relative_to(REPO))
