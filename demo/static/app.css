@@ -483,9 +483,20 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---------- 좁은 화면 ---------- */
+/* ---------- 좁은 화면 (1024×768 프로젝터 등): 좌우 2단을 그대로 두고 표·단계 칸만 촘촘하게 ---------- */
 @media (max-width: 1100px) {
+  .stage h2 { white-space: nowrap; }
+  .stage.wide { grid-template-columns: auto auto minmax(10rem, 1fr); }
+  .panels { gap: 0.9rem; }
+  .panel { padding-left: 1rem; padding-right: 1rem; }
+  .results { font-size: var(--s-12); }
+  .results th, .results td { padding: 0.32rem 0.26rem; }
+}
+/* ---------- 아주 좁은 화면 (폭 900 미만: 노트북 배율이 큰 채로 프로젝터에 연결한 경우 등): 위아래로 쌓고 스크롤 ---------- */
+@media (max-width: 899.98px) {
   .brand-sub { display: none; }
   body { height: auto; min-height: 100vh; }
+  .view { flex: none; }
   .judge { grid-template-columns: 1fr; }
   .news { flex: none; }
   .news-body:not([hidden]) { flex: none; }
@@ -493,7 +504,6 @@ button { font: inherit; color: inherit; }
   .upload:not([hidden]) { flex: none; }
   .drop { flex: none; height: 40vh; }
   .flow { overflow: visible; }
-  .strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .panels { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
