@@ -1,7 +1,7 @@
 {
   "id": "exp5",
   "name": "Exp 5",
-  "summary": "CommFor 384 사진 판별(세부가 가장 많은 조각) + Claude 웹 검색 글 확인 + CLIP 맥락",
+  "summary": "CommFor 384 AI 생성 이미지 탐지(텍스처가 가장 풍부한 패치) + Claude 웹 검색 텍스트 사실 검증 + CLIP 이미지–텍스트 정합성",
   "owner": "장성준",
   "photo": {
     "module": "commfor384",
