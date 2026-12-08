@@ -663,9 +663,54 @@ function bindUpload() {
     reader.readAsDataURL(f);
   };
   file.addEventListener("change", () => take(file.files[0]));
-  drop.addEventListener("dragover", (ev) => { ev.preventDefault(); drop.classList.add("over"); });
-  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-  drop.addEventListener("drop", (ev) => { ev.preventDefault(); drop.classList.remove("over"); take(ev.dataTransfer.files[0]); });
+
+  // 끌어다 놓기: 직접 넣기 칸 어디에 놓아도 사진은 사진 칸, 글 파일(.txt)은 캡션 칸(덮어쓰기)으로 간다.
+  // 사진과 글 파일을 함께 놓으면 둘 다 한 번에 들어간다.
+  const form = $("#upload");
+  const hasFiles = (ev) => !!ev.dataTransfer && [...ev.dataTransfer.types].includes("Files");
+  const isText = (f) => f.type.startsWith("text/") || /\.txt$/i.test(f.name);
+  const readText = async (f) => {
+    // 메모장은 UTF-8(요즘 기본) 또는 ANSI(CP949)로 저장한다: UTF-8로 안 읽히면 CP949로 다시 읽는다
+    const buf = await f.arrayBuffer();
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder("euc-kr").decode(buf); }
+  };
+  const takeFiles = async (files) => {
+    const list = [...(files || [])];
+    const img = list.find((f) => f.type.startsWith("image/"));
+    const txt = list.find((f) => !f.type.startsWith("image/") && isText(f));
+    if (!img && !txt) { hint("사진(JPG, PNG)이나 글(.txt) 파일을 넣어 주세요.", true); return; }
+    if (img) take(img);
+    if (txt) {
+      try {
+        caption.value = (await readText(txt)).replace(/\s+/g, " ").trim().slice(0, caption.maxLength > 0 ? caption.maxLength : 3000);
+        if (!img) hint("");
+        refresh();
+      } catch (e) { hint("글 파일을 읽지 못했어요.", true); }
+    }
+  };
+  const mark = (el) => { drop.classList.toggle("over", el === drop); caption.classList.toggle("over", el === caption); };
+  form.addEventListener("dragover", (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = "copy";
+    const t = ev.target instanceof Element ? ev.target : null;
+    mark(t && t.closest("#caption-input") ? caption : drop);
+  });
+  form.addEventListener("dragleave", (ev) => { if (!form.contains(ev.relatedTarget)) mark(null); });
+  form.addEventListener("drop", (ev) => {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    mark(null);
+    takeFiles(ev.dataTransfer.files);
+  });
+  // 칸 밖에 잘못 떨어뜨려도 브라우저가 파일을 새 탭으로 열지 않게 막는다 (글자 끌기는 그대로 둔다)
+  window.addEventListener("dragover", (ev) => {
+    if (!hasFiles(ev) || ev.defaultPrevented) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = "none";
+  });
+  window.addEventListener("drop", (ev) => { if (hasFiles(ev)) ev.preventDefault(); });
   document.addEventListener("paste", (ev) => {
     if ($("#upload").hidden) return;
     const item = [...((ev.clipboardData || {}).items || [])].find((i) => i.type.startsWith("image/"));

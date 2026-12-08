@@ -208,6 +208,8 @@ button { font: inherit; color: inherit; }
   font-family: var(--serif); font-size: var(--s-18); line-height: 1.4; padding: 0.6rem 0.8rem;
   border: 1px solid var(--line); border-radius: 6px; resize: none; color: var(--ink);
 }
+/* 글 파일(.txt)을 캡션 칸 위로 끌고 왔을 때: 놓으면 이 칸이 덮어써진다는 표시 */
+.field textarea.over { border-color: var(--ours); background: #e3edfa; box-shadow: 0 0 0 1px var(--ours); }
 .upload-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex: none; }
 .hint { font-size: var(--s-14); color: var(--ink-2); }
 .hint.error { color: var(--flag-ink); font-weight: 700; }
