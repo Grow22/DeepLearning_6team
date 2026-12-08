@@ -386,7 +386,7 @@ function renderFinal(e, ctx) {
   const cell = (label, value, mark, cls = "", title = "") => `<div class="vs ${cls}"${title ? ` title="${esc(title)}"` : ""}>
       <dt>${label}</dt><dd>${esc(value)}${mark ? `<span class="mark ${mark[0]}" role="img" aria-label="${mark[2]}">${mark[1]}</span>` : ""}</dd></div>`;
   versus.innerHTML = cell("정답", ex.truth, null) +
-    cell("우리 모델", word, e.verdict === "UNKNOWN" ? ["na", "–", "판정 보류"] : judge(e.verdict, ex.truth), "ours") +
+    cell("제안 모델", word, e.verdict === "UNKNOWN" ? ["na", "–", "판정 보류"] : judge(e.verdict, ex.truth), "ours") +
     (base ? cell("Baseline", base, judge(base, ex.truth), "", "Qwen3-VL-2B") : "");
   versus.hidden = false;
 }
@@ -617,7 +617,7 @@ const signed = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`;
 function renderCompare() {
   const p = state.config.profile, b = state.config.baseline;
   const baseName = b.name === "Baseline" ? "Baseline (Qwen3-VL-2B)" : b.name;
-  const oursName = `우리 모델 (${p.name})`;
+  const oursName = `제안 모델 (${p.name})`;
   $("#compare-sub").textContent = `${p.metrics.set || "통일 평가 세트"} (가짜 80%)`;
   $("#legend").innerHTML = `<li><span class="sw base"></span>${esc(baseName)}</li>` +
     `<li><span class="sw ours"></span>${esc(oursName)}</li>`;
