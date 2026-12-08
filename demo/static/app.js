@@ -39,12 +39,13 @@ const METRICS = [
 const TYPES = ["TT", "TT_x", "TF", "FT", "FF"];
 const HANGUL = /[ㄱ-ㆎ가-힣]/;
 
-const state = { config: null, examples: [], current: null, run: 0, upload: null, cropBox: null };
+const state = { config: null, examples: [], current: null, run: 0, upload: null, cropBox: null, reason: null };
 
 /* ---------------- 시작 ---------------- */
 async function init() {
   bindTabs();
   bindUpload();
+  bindReason();
   $("#rerun").addEventListener("click", () => state.current && rerun(state.current));
   window.addEventListener("resize", fitPhoto);
   if ("ResizeObserver" in window) new ResizeObserver(fitPhoto).observe($("#photo"));
@@ -232,6 +233,8 @@ function resetFlow() {
   $("#crop-mark").hidden = true;
   $("#caption").classList.remove("checking", "flagged");
   state.cropBox = null;
+  state.reason = null;
+  closeReason();
 }
 
 function setPending(key) {
@@ -330,9 +333,19 @@ function renderStage(key, e) {
   const d = e.detail || {};
   // 1단계 입력 패치는 사진 위 노란 상자(입력 패치)로만 보여 준다 (짧은 시연에서 같은 정보를 두 번 보이지 않게)
   if (key === "photo" && shown && d.crop) state.cropBox = d.box || null;
+  if (key === "text") {
+    closeReason();
+    const first = (d.sources || [])[0];
+    state.reason = shown && d.reason ? {
+      ko: d.reason_ko || "", en: d.reason,
+      source: first ? { url: first.url, title: (first.title || "").trim(), dom: domainOf(first.url) } : null,
+    } : null;
+  }
   if (key === "text" && shown) {
+    // 평소엔 2줄, 누르면 전체 문장이 그 자리 위에 펼쳐진다 (openReason)
     const reason = d.reason
-      ? `<p class="reason clamp2" title="${esc(d.reason)}"${d.reason_ko ? "" : ' lang="en"'}>${esc(d.reason_ko || d.reason)}</p>`
+      ? `<p class="reason clamp2" role="button" tabindex="0" aria-expanded="false" aria-controls="reason-pop"` +
+        `${d.reason_ko ? "" : ' lang="en"'}>${esc(d.reason_ko || d.reason)}</p>`
       : "";
     const sources = (d.sources || []).slice(0, 1).map((s) => {
       const dom = domainOf(s.url), title = (s.title || "").trim();
@@ -511,9 +524,84 @@ function applyUpdate(e) {
   const ko = e.detail && e.detail.reason_ko;
   const p = e.key === "text" && ko ? $("#stage-text .reason") : null;
   if (!p) return;
-  p.title = p.textContent;
   p.textContent = ko;
   p.removeAttribute("lang");
+  if (state.reason) state.reason.ko = ko;
+  const pop = $("#reason-pop");
+  if (pop) { fillReasonPop(pop); placeReasonPop(pop, p); }
+}
+
+/* ---------------- 2단계 이유 펼치기 ---------------- */
+// 평소엔 2줄만 보이고, 누르면 전체 문장(한국어 + 영어 원문 + 근거)이 그 자리 위에 펼쳐진다.
+// 다른 칸을 밀어내지 않게 화면 위에 덮어 띄우고(position: fixed), 다시 누르거나 바깥을 누르거나 Esc로 닫는다.
+function fillReasonPop(pop) {
+  const r = state.reason;
+  const src = r.source;
+  const srcText = src && src.title && src.title !== src.dom
+    ? `${esc(src.title)}<span class="d">${esc(src.dom)}</span>`
+    : src ? esc(src.dom || src.url) : "";
+  pop.innerHTML = `<p class="pop-main"${r.ko ? "" : ' lang="en"'}>${esc(r.ko || r.en)}</p>` +
+    (r.ko ? `<p class="pop-en" lang="en">${esc(r.en)}</p>` : "") +
+    (src ? `<a class="pop-src" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${srcText}</a>` : "");
+}
+
+function placeReasonPop(pop, p) {
+  // 펼친 글이 원래 글자 자리에서 그대로 이어지도록 위치를 맞춘다
+  const r = p.getBoundingClientRect();
+  const cs = getComputedStyle(pop);
+  const dx = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth);
+  const dy = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth);
+  const top = Math.max(8, r.top - dy);
+  pop.style.left = `${r.left - dx}px`;
+  pop.style.top = `${top}px`;
+  pop.style.width = `${r.width + 2 * dx}px`;
+  pop.style.maxHeight = `${Math.max(120, window.innerHeight - top - 12)}px`;
+}
+
+function openReason() {
+  const p = $("#stage-text .reason");
+  if (!p || !state.reason) return;
+  closeReason();
+  const pop = document.createElement("div");
+  pop.className = "reason-pop";
+  pop.id = "reason-pop";
+  pop.setAttribute("role", "region");
+  pop.setAttribute("aria-label", "2단계 판단 이유 전체");
+  fillReasonPop(pop);
+  document.body.appendChild(pop);
+  placeReasonPop(pop, p);
+  p.setAttribute("aria-expanded", "true");
+}
+
+function closeReason() {
+  const pop = $("#reason-pop");
+  if (pop) pop.remove();
+  const p = $("#stage-text .reason");
+  if (p) p.setAttribute("aria-expanded", "false");
+}
+
+function bindReason() {
+  document.addEventListener("click", (ev) => {
+    const t = ev.target instanceof Element ? ev.target : null;
+    if (t && t.closest("#stage-text .reason")) { $("#reason-pop") ? closeReason() : openReason(); return; }
+    const pop = $("#reason-pop");
+    if (!pop) return;
+    if (t && pop.contains(t) && t.closest("a")) return; // 근거 링크는 그대로 연다
+    closeReason();
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { closeReason(); return; }
+    const t = ev.target instanceof Element ? ev.target : null;
+    if (t && t.closest("#stage-text .reason") && (ev.key === "Enter" || ev.key === " ")) {
+      ev.preventDefault();
+      $("#reason-pop") ? closeReason() : openReason();
+    }
+  });
+  window.addEventListener("resize", closeReason);
+  document.addEventListener("scroll", (ev) => {
+    const pop = $("#reason-pop");
+    if (pop && !(ev.target instanceof Node && pop.contains(ev.target))) closeReason();
+  }, true);
 }
 
 function failLive(run, message) {

@@ -197,7 +197,9 @@ button { font: inherit; color: inherit; }
 }
 .drop.over { border-color: var(--ours); background: #e3edfa; }
 .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.drop img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+/* 미리보기는 칸 안에 사진 전체가 보이게 줄인다 (남는 곳은 여백). 칸 높이를 %로 못 받는 grid 대신 칸에 딱 맞춰 덮는다 */
+.drop img { position: absolute; top: 0.5rem; left: 0.5rem; width: calc(100% - 1rem); height: calc(100% - 1rem);
+  object-fit: contain; display: block; pointer-events: none; }
 .drop-text { display: grid; gap: 0.2rem; }
 .drop-text b { font-size: var(--s-18); color: var(--ink); }
 .drop-text small { font-size: var(--s-14); }
@@ -286,7 +288,19 @@ button { font: inherit; color: inherit; }
 .stage-extra:empty { display: none; }
 /* 2단계는 이유 2줄 + 근거 1줄 자리를 미리 잡아 둔다 (결과가 나올 때 아래 칸이 밀리지 않게) */
 #stage-text .stage-extra { min-height: 4.7rem; }
-.reason { color: var(--ink); font-size: var(--s-16); line-height: 1.45; }
+.reason { color: var(--ink); font-size: var(--s-16); line-height: 1.45; cursor: pointer; border-radius: 4px; }
+.reason:hover { background: var(--desk); box-shadow: 0 0 0 4px var(--desk); }
+.reason:focus-visible { outline: 2px solid var(--ours); outline-offset: 3px; }
+/* 2단계 이유 전체: 원래 글 자리 위에 덮어 펼친다 (다른 칸은 움직이지 않음) */
+.reason-pop { position: fixed; z-index: 40; overflow-y: auto; display: grid; gap: 0.6rem; align-content: start;
+  padding: 0.45rem 0.7rem 0.75rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 14px 36px rgba(28, 36, 51, 0.2); cursor: pointer; }
+.reason-pop .pop-main { color: var(--ink); font-size: var(--s-16); line-height: 1.45; }
+.reason-pop .pop-en { color: var(--ink-3); font-size: var(--s-14); line-height: 1.45;
+  border-top: 1px solid var(--line); padding-top: 0.55rem; }
+.reason-pop .pop-src { color: var(--ours); font-size: var(--s-14); line-height: 1.4; text-decoration: none; }
+.reason-pop .pop-src:hover { text-decoration: underline; }
+.reason-pop .pop-src .d { color: var(--ink-3); font-size: var(--s-12); margin-left: 0.5rem; }
 .sources { list-style: none; display: grid; gap: 0.15rem; }
 .sources li { min-width: 0; }
 .sources a { display: flex; gap: 0.5rem; align-items: baseline; color: var(--ours); text-decoration: none; min-width: 0; }
@@ -432,7 +446,7 @@ button { font: inherit; color: inherit; }
   .flow { gap: 0.6rem; }
   .stage { padding: 0.7rem 0.95rem 0.8rem; gap: 0.45rem; }
   .stage-verdict { font-size: var(--s-18); }
-  .reason { font-size: var(--s-14); }
+  .reason, .reason-pop .pop-main { font-size: var(--s-14); }
   #stage-text .stage-extra { min-height: 4.3rem; }
   .verdict { padding: 0.8rem 1.1rem 0.9rem; gap: 0.6rem; }
   .verdict-word { font-size: 3rem; }
