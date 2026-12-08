@@ -145,3 +145,10 @@ def test_analyze_rejects_photos_with_too_many_pixels(client, monkeypatch):
     monkeypatch.setattr(demo_app, "MAX_PIXELS", 1000)
     resp = client.post("/api/analyze", json={"image": png_data_url(), "caption": "x"})
     assert resp.status_code == 400 and "커요" in resp.json()["detail"]
+
+
+def test_read_key_ignores_bom_and_newline(tmp_path):
+    """메모장에서 'UTF-8 (BOM)'으로 저장한 키 파일도 키만 읽는다 (BOM이 붙으면 API 인증이 실패한다)."""
+    f = tmp_path / "key.txt"
+    f.write_bytes("\ufeffsk-ant-test-123\r\n".encode("utf-8"))
+    assert demo_app.read_key(str(f)) == "sk-ant-test-123"

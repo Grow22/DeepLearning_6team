@@ -171,7 +171,7 @@ def create_app(profile: str = "exp5", data_dir: Path | None = None, pipeline=Non
 
 def read_key(path: str | None) -> str | None:
     if path:
-        key = Path(path).read_text(encoding="utf-8").strip()
+        key = Path(path).read_text(encoding="utf-8-sig").strip()  # utf-8-sig: 메모장 BOM이 붙어도 키만 남긴다
         if not key:
             raise SystemExit(f"API 키 파일이 비어 있어요: {path}")
         return key
