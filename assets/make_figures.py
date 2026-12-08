@@ -1,7 +1,8 @@
-"""README용 Baseline 비교 그림을 만든다: assets/baseline_comparison.png
+"""README 그림을 만든다: assets/pipeline.png (최종 모델 흐름), assets/baseline_comparison.png (Baseline 비교)
 
 숫자는 시연 프로그램과 같은 파일(demo/profiles/exp5.json, baseline.json)에서 읽어 서로 어긋나지 않게 한다.
 색도 시연 화면과 같다 (Baseline 회색, 제안 모델 파랑).
+흐름 그림을 Mermaid 대신 그림으로 두는 까닭: GitHub의 Mermaid는 한글 상자 이름을 글자 중간에서 줄바꿈하고 확대 버튼이 상자를 가린다.
 
 사용: python assets/make_figures.py   (저장소 맨 위 폴더에서, matplotlib 필요)
 """
@@ -13,7 +14,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import PathPatch
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, PathPatch
 from matplotlib.path import Path as MPath
 
 REPO = Path(__file__).resolve().parents[1]
@@ -82,8 +83,75 @@ def panel(ax, fig, title, groups, base_vals, ours_vals):
     ax.set_title(title, loc="left", fontsize=11, color=INK, fontweight="bold", pad=12)
 
 
+def box(ax, x, y, w, h, fill, edge, lw=1.0, r=0.8):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}",
+                                facecolor=fill, edgecolor=edge, linewidth=lw))
+
+
+def arrow(ax, a, b):
+    ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=11, lw=1.2, color=INK2,
+                                 shrinkA=0, shrinkB=0))
+
+
+def stage(ax, x, y, w, h, num, title, model):
+    """단계 상자: 왼쪽 위에 번호 동그라미, 그 오른쪽에 단계 이름(굵게)과 모델 이름."""
+    box(ax, x, y, w, h, "white", OURS, lw=1.3)
+    ty, my = y + h / 2 + 1.25, y + h / 2 - 1.35
+    ax.add_patch(Circle((x + 2.6, ty), 1.15, facecolor=OURS, edgecolor="none"))
+    ax.text(x + 2.6, ty - 0.05, num, ha="center", va="center", fontsize=9.5, color="white", fontweight="bold")
+    ax.text(x + 4.7, ty, title, ha="left", va="center", fontsize=11.5, color=INK, fontweight="bold")
+    ax.text(x + 4.7, my, model, ha="left", va="center", fontsize=9.8, color=INK2)
+
+
+def pill(ax, cx, cy, label):
+    box(ax, cx - 5, cy - 2.9, 10, 5.8, "white", INK, lw=1.3, r=2.9)
+    ax.text(cx, cy, label, ha="center", va="center", fontsize=10.5, color=INK, fontweight="bold")
+
+
+def edge_label(ax, x, y, text, ha="center", va="bottom"):
+    ax.text(x, y, text, ha=ha, va=va, fontsize=9.2, color=INK2)
+
+
+def pipeline():
+    """README 맨 위 흐름 그림 (assets/pipeline.png). 좌표 1 = 0.1인치."""
+    fig = plt.figure(figsize=(9.6, 3.3), dpi=DPI)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, 96)
+    ax.set_ylim(0, 33)
+    ax.axis("off")
+    mid = 22.5
+    # 입력
+    box(ax, 0.6, mid - 4, 12.2, 8, "#f3f5f8", INK3)
+    ax.text(6.7, mid + 1.3, "뉴스", ha="center", va="center", fontsize=11.5, color=INK, fontweight="bold")
+    ax.text(6.7, mid - 1.4, "사진 + 캡션", ha="center", va="center", fontsize=9.8, color=INK2)
+    # 1·2단계 (동시에)
+    gx, gy, gw, gh = 17.2, 13.6, 28.6, 17.8
+    box(ax, gx, gy, gw, gh, "#f1f5fb", "none", r=1.2)
+    ax.text(gx + 0.4, gy + gh + 0.85, "동시에 실행", ha="left", va="center", fontsize=8.8, color=INK3)
+    stage(ax, gx + 1.4, mid + 0.5, gw - 2.8, 7.0, "1", "AI 생성 이미지 탐지", "Community Forensics 384")
+    stage(ax, gx + 1.4, mid - 7.5, gw - 2.8, 7.0, "2", "텍스트 사실 검증", "Claude Haiku 5.5 + 웹 검색")
+    arrow(ax, (12.8, mid), (gx, mid))
+    # 3단계
+    sx, sw = 55.0, 23.0
+    stage(ax, sx, mid - 4, sw, 8.0, "3", "이미지–텍스트 정합성", "CLIP ViT-L/14")
+    arrow(ax, (gx + gw, mid), (sx, mid))
+    edge_label(ax, (gx + gw + sx) / 2, mid + 0.9, "둘 다 통과")
+    # 결과
+    pill(ax, 90.4, mid, "TRUE")
+    arrow(ax, (sx + sw, mid), (85.4, mid))
+    edge_label(ax, (sx + sw + 85.4) / 2, mid + 0.9, "일치")
+    for cx, top, text in ((gx + gw / 2, gy, "하나라도 탐지"), (sx + sw / 2, mid - 4, "불일치")):
+        pill(ax, cx, 5.3, "FALSE")
+        arrow(ax, (cx, top), (cx, 8.2))
+        edge_label(ax, cx + 1.1, (top + 8.2) / 2, text, ha="left", va="center")
+    out = REPO / "assets" / "pipeline.png"
+    fig.savefig(out, dpi=DPI, facecolor="white")
+    print("saved", out.relative_to(REPO))
+
+
 def main():
     plt.rcParams["font.family"] = "Noto Sans CJK KR"
+    pipeline()
     ours, base = load("exp5"), load("baseline")
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.0), dpi=DPI, gridspec_kw={"width_ratios": [6, 5], "wspace": 0.12})
     fig.subplots_adjust(left=0.045, right=0.995, top=0.80, bottom=0.17)

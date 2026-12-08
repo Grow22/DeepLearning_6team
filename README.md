@@ -13,17 +13,7 @@
 
 ## 최종 모델 (Exp 5)
 
-```mermaid
-flowchart LR
-    IN["뉴스<br/>사진 + 캡션"] --> S1["1 AI 생성 이미지 탐지<br/>Community Forensics 384"]
-    IN --> S2["2 텍스트 사실 검증<br/>Claude Haiku 5.5 + 웹 검색"]
-    S1 -- 통과 --> S3["3 이미지–텍스트 정합성<br/>CLIP ViT-L/14"]
-    S2 -- 통과 --> S3
-    S3 -- 일치 --> T["TRUE"]
-    S1 -- 탐지 --> F["FALSE"]
-    S2 -- 탐지 --> F
-    S3 -- 불일치 --> F
-```
+![최종 모델(Exp 5) 흐름: 사진과 캡션을 1단계 AI 생성 이미지 탐지(Community Forensics 384)와 2단계 텍스트 사실 검증(Claude Haiku 5.5 + 웹 검색)에 동시에 넣고, 둘 다 통과하면 3단계 이미지–텍스트 정합성(CLIP ViT-L/14)에서 일치할 때 TRUE, 하나라도 탐지하거나 불일치면 FALSE](assets/pipeline.png)
 
 1·2단계를 동시에 돌리고, 둘 다 통과한 뉴스만 3단계로 보낸다. 하나라도 걸리면 FALSE다.
 
