@@ -131,3 +131,17 @@ def test_profile_file_must_exist(tmp_path):
 def test_shipped_static_files_exist():
     for name in ("index.html", "app.css", "app.js", "fonts/WantedSansVariable.woff2"):
         assert (DEMO / "static" / name).exists(), name
+
+
+@pytest.mark.parametrize("size, message", [((20, 20), "작아요"), ((2100, 100), "길쭉")])
+def test_analyze_rejects_photos_the_models_cannot_use(client, size, message):
+    """너무 작거나 길쭉한 사진은 모델에 넣기 전에 짧은 문구로 돌려보낸다 (자르기 전에 늘리면 메모리가 폭발한다)."""
+    resp = client.post("/api/analyze", json={"image": png_data_url(*size), "caption": "x"})
+    assert resp.status_code == 400 and message in resp.json()["detail"]
+    assert client.fake.seen == []
+
+
+def test_analyze_rejects_photos_with_too_many_pixels(client, monkeypatch):
+    monkeypatch.setattr(demo_app, "MAX_PIXELS", 1000)
+    resp = client.post("/api/analyze", json={"image": png_data_url(), "caption": "x"})
+    assert resp.status_code == 400 and "커요" in resp.json()["detail"]

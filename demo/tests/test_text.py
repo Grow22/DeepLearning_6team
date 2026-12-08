@@ -118,3 +118,45 @@ def test_translate_ignores_answer_without_tags():
     """번역 말고 다른 말(메모·고민)이 섞이면 쓰지 않는다."""
     odd = _response([NS(type="text", text="Wait, let me fix that. 라파엘 나달은 졌어요.", citations=None)], searches=0)
     assert text.ClaudeFactChecker(client=FakeClient([odd])).translate("Nadal lost.") == ""
+
+
+@pytest.mark.parametrize("caption, needed", [
+    ("Rafael Nadal won the US Open final against Daniil Medvedev.", False),
+    ("Pelé scored in São Paulo — “a classic”, 2–1.", False),
+    ("라파엘 나달이 US 오픈 결승에서 우승했다.", True),
+    ("Nadal 우승", True),
+    ("Путин выступил в Москве", True),
+    ("", False),
+])
+def test_needs_english_only_when_the_caption_has_non_latin_letters(caption, needed):
+    """CLIP(3단계)은 영어 글로 배운 모델이라, 라틴 문자가 아닌 글자가 있으면 영어로 옮겨서 비교한다."""
+    assert text.needs_english(caption) is needed
+
+
+def test_to_english_returns_the_tagged_english_text():
+    client = FakeClient([_response([NS(type="thinking", thinking="..."),
+                                    NS(type="text", text="Sure.\n<en> Rafael Nadal won the final. </en>",
+                                       citations=None)], searches=0)])
+    got = text.ClaudeFactChecker(client=client).to_english("라파엘 나달이 결승에서 이겼다.")
+    assert got == "Rafael Nadal won the final."
+    call = client.calls[0]
+    assert "tools" not in call and call["system"] == text.ENGLISH_SYSTEM and call["max_tokens"] >= 1500
+    assert call["messages"] == [{"role": "user", "content": "라파엘 나달이 결승에서 이겼다."}]
+
+
+@pytest.mark.parametrize("answer, stop", [
+    ("<en>Rafael Nadal won the", "max_tokens"),
+    ("Rafael Nadal won the final.", "end_turn"),
+])
+def test_to_english_gives_up_on_cut_off_or_untagged_answer(answer, stop):
+    resp = _response([NS(type="text", text=answer, citations=None)], stop=stop, searches=0)
+    assert text.ClaudeFactChecker(client=FakeClient([resp])).to_english("나달이 이겼다.") == ""
+
+
+def test_live_client_gives_up_instead_of_hanging(monkeypatch):
+    """시연 중 네트워크가 멈춰도 오래 붙잡혀 있지 않게 (라이브러리 기본은 10분)."""
+    anthropic = pytest.importorskip("anthropic")
+    seen = {}
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: seen.update(kw) or object())
+    text.ClaudeFactChecker(api_key="sk-ant-test")
+    assert seen["api_key"] == "sk-ant-test" and 0 < seen["timeout"] <= 120

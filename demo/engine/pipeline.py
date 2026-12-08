@@ -16,11 +16,39 @@ import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout  # 3.10에서는 내장 TimeoutError와 다른 클래스
 from pathlib import Path
 
 STAGE_KEYS = ("photo", "text", "context")
 STAGE_NUMBER = {"photo": 1, "text": 2, "context": 3}
 STAGE_TITLES = {"photo": "사진 진위", "text": "글 사실 확인", "context": "사진–글 맥락"}
+
+# 화면에 보여 줄 짧은 오류 문구 (Claude API 오류 이름 → 문구). 부모 이름으로도 찾는다
+# (예: APITimeoutError → APIConnectionError, OverloadedError(529) → InternalServerError).
+API_ERRORS = {
+    "AuthenticationError": "API 키가 맞지 않아요.",
+    "PermissionDeniedError": "이 API 키로는 쓸 수 없어요.",
+    "RateLimitError": "요청이 많아요. 잠시 뒤 다시 해 주세요.",
+    "APIConnectionError": "인터넷 연결을 확인해 주세요.",
+    "APITimeoutError": "인터넷 연결을 확인해 주세요.",
+    "InternalServerError": "Claude 서버가 바빠요. 잠시 뒤 다시 해 주세요.",
+}
+
+
+class StageError(Exception):
+    """화면에 그대로 보여 줄 문구를 담은 오류 (예: API 키가 없어요)."""
+
+
+def error_message(exc: BaseException) -> str:
+    """오류 → 화면용 짧은 문구. 모르는 오류는 이름과 내용을 200자까지."""
+    if isinstance(exc, StageError):
+        return str(exc)
+    if "credit balance" in str(exc).lower():
+        return "API 크레딧이 부족해요."
+    for cls in type(exc).__mro__:
+        if cls.__name__ in API_ERRORS:
+            return API_ERRORS[cls.__name__]
+    return f"{type(exc).__name__}: {exc}"[:200]
 
 
 # ---------------------------------------------------------------------------
@@ -79,8 +107,7 @@ class ClaudeText:
 
     def run(self, image, caption):
         if self.checker is None:
-            return {"status": "error", "threshold": self.threshold,
-                    "error": "API 키가 없어 글을 확인하지 못했어요. (README의 'API 키 넣기' 참고)"}
+            raise StageError("API 키가 없어요.")
         rec = self.checker.check(caption)
         if "error" in rec:
             return {"status": "error", "threshold": self.threshold, "error": rec["error"]}
@@ -99,16 +126,34 @@ class ClaudeText:
 
 
 class ClipContext:
-    """3단계: CLIP ViT-L/14. 원본 사진과 글의 코사인 유사도가 기준값보다 낮으면 다른 사건."""
+    """3단계: CLIP ViT-L/14. 원본 사진과 글의 코사인 유사도가 기준값보다 낮으면 다른 사건.
+
+    CLIP은 영어 글로 배운 모델이다 (평가 세트도 모두 영어). 한국어처럼 영어가 아닌 글은 그대로 넣으면
+    맞는 짝도 유사도가 낮게 나와 '다른 사건'으로 잘못 걸리므로, Claude로 영어로 옮긴 글로 비교한다.
+    """
     name = "CLIP ViT-L/14"
 
-    def __init__(self, threshold: float, **_):
-        from engine import context
-        self.context, self.threshold = context, threshold
+    def __init__(self, threshold: float, api_key: str | None = None, client=None, **_):
+        from engine import context, text
+        self.context, self.text, self.threshold = context, text, threshold
         self.model = _Lazy(context.ClipMatcher)
+        self.translator = None
+        if client is not None or api_key:
+            self.translator = text.ClaudeFactChecker(client=client, api_key=api_key)
 
     def warm_up(self):
         self.model.get()
+
+    def english_caption(self, caption: str) -> str | None:
+        """영어 글이면 None (그대로 쓴다). 아니면 영어로 옮긴 글. 못 옮기면 StageError."""
+        if not self.text.needs_english(caption):
+            return None
+        if self.translator is None:
+            raise StageError("API 키가 없어 글을 영어로 옮기지 못했어요.")
+        english = self.translator.to_english(caption)
+        if not english:
+            raise StageError("글을 영어로 옮기지 못했어요.")
+        return english
 
     def run(self, image, caption):
         cos = self.model.get().cosine(image, caption)
@@ -169,25 +214,53 @@ class Pipeline:
         self.profile = profile
         self.stages = stages if stages is not None else build_stages(profile, **options)
 
+    def _event(self, key: str, out: dict, started: float) -> dict:
+        return {"event": "stage", "stage": STAGE_NUMBER[key], "key": key, "title": STAGE_TITLES[key],
+                "model": getattr(self.stages[key], "name", self.profile[key]["module"]),
+                "seconds": round(time.time() - started, 2), **out}
+
+    def _error(self, key: str, exc: BaseException) -> dict:
+        """그 단계만 '확인 못 함'. 화면에는 짧은 문구, 자세한 내용은 error_detail (마우스를 올리면 보인다)."""
+        return {"status": "error", "threshold": self.profile[key]["threshold"], "error": error_message(exc),
+                "error_detail": f"{type(exc).__name__}: {exc}"[:500]}
+
     def _run(self, key: str, image, caption) -> dict:
         started = time.time()
         try:
             out = self.stages[key].run(image, caption)
         except Exception as exc:  # 모델 파일·네트워크 문제 등: 그 단계만 '확인 못 함'으로 두고 계속한다
-            out = {"status": "error", "threshold": self.profile[key]["threshold"], "error": f"{type(exc).__name__}: {exc}"}
-        return {"event": "stage", "stage": STAGE_NUMBER[key], "key": key, "title": STAGE_TITLES[key],
-                "model": getattr(self.stages[key], "name", self.profile[key]["module"]),
-                "seconds": round(time.time() - started, 2), **out}
+            out = self._error(key, exc)
+        return self._event(key, out, started)
+
+    def _context(self, image, caption: str, english_job) -> dict:
+        """3단계. 영어가 아닌 글은 미리 영어로 옮겨 둔 글로 비교한다. 못 옮기면 '확인 못 함' (잘못 걸지 않게)."""
+        if english_job is None:
+            return self._run("context", image, caption)
+        started = time.time()
+        try:
+            english = english_job.result(timeout=180)
+        except (FutureTimeout, TimeoutError):
+            return self._event("context", self._error(
+                "context", StageError("글을 영어로 옮기는 데 너무 오래 걸렸어요.")), started)
+        except Exception as exc:
+            return self._event("context", self._error("context", exc), started)
+        if english is None:
+            return self._run("context", image, caption)
+        event = self._run("context", image, english)
+        return {**event, "detail": {**(event.get("detail") or {}), "caption_en": english}}
 
     def analyze(self, image, caption: str):
         """단계가 끝날 때마다 결과를 하나씩 내보낸다 (화면이 단계별로 바로 그릴 수 있게).
 
+        3단계에 넣을 영어 글(영어가 아닌 글일 때만)은 1·2단계와 동시에 미리 옮겨 둔다.
         판정에 쓰지 않는 추가 정보(followup, 예: 판단 이유 번역)는 최종 판정 뒤에 update로 따로 보낸다.
         """
         started = time.time()
         results, extras = {}, []
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        with ThreadPoolExecutor(max_workers=4) as pool:
             jobs = {key: pool.submit(self._run, key, image, caption) for key in ("photo", "text")}
+            english = getattr(self.stages["context"], "english_caption", None)
+            english_job = pool.submit(english, caption) if english else None
             for key in ("photo", "text"):
                 results[key] = jobs[key].result()
                 follow = getattr(self.stages[key], "followup", None)
@@ -195,7 +268,7 @@ class Pipeline:
                     extras.append((key, pool.submit(follow, results[key])))
                 yield results[key]
             if all(results[k]["status"] == "pass" for k in ("photo", "text")):
-                results["context"] = self._run("context", image, caption)
+                results["context"] = self._context(image, caption, english_job)
             else:
                 results["context"] = {"event": "stage", "stage": 3, "key": "context",
                                       "title": STAGE_TITLES["context"],

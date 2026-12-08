@@ -14,14 +14,17 @@ from engine import pipeline
 
 
 class FakeStage:
-    def __init__(self, status, score=0.1, threshold=0.5, error=None, raises=None, followup=None):
+    def __init__(self, status, score=0.1, threshold=0.5, error=None, raises=None, followup=None, english=None):
         self.status, self.score, self.threshold, self.error, self.raises = status, score, threshold, error, raises
-        self.calls = 0
+        self.calls, self.captions = 0, []
         if followup is not None:
             self.followup = followup
+        if english is not None:
+            self.english_caption = english
 
     def run(self, image, caption):
         self.calls += 1
+        self.captions.append(caption)
         if self.raises:
             raise self.raises
         out = {"status": self.status, "score": self.score, "threshold": self.threshold, "verdict": self.status}
@@ -211,3 +214,125 @@ def test_commfor_stage_crops_as_the_profile_says_and_reports_the_box():
         out = stage.run(Image.fromarray(rgb), "caption")
         assert out["status"] == "flag" and out["detail"]["box"]["mode"] == mode
         assert (out["detail"]["box"]["left"] == (900 - 256) // 2) == (mode == "center")
+
+
+# ---------------------------------------------------------------------------
+# 3단계에 넣는 글: CLIP은 영어로 배운 모델이라 한국어 글은 영어로 옮겨서 비교한다
+# ---------------------------------------------------------------------------
+def test_clip_compares_a_non_english_caption_in_english():
+    """옮긴 영어 글로 CLIP을 돌리고, 화면에서 보여 줄 수 있게 그 글을 함께 보낸다."""
+    context = FakeStage("pass", english=lambda caption: "Nadal won the final.")
+    events = run(FakeStage("pass"), FakeStage("pass"), context)
+    assert context.captions == ["Nadal won the final."]
+    assert stages(events)[3]["detail"]["caption_en"] == "Nadal won the final."
+    assert final(events)["verdict"] == "TRUE"
+
+
+def test_english_caption_goes_to_clip_as_it_is():
+    context = FakeStage("pass", english=lambda caption: None)
+    events = run(FakeStage("pass"), FakeStage("pass"), context)
+    assert context.captions == ["caption"]
+    assert "caption_en" not in (stages(events)[3].get("detail") or {})
+
+
+def test_failed_translation_leaves_context_unchecked_not_mismatched():
+    """한국어 그대로 CLIP에 넣으면 유사도가 낮게 나와 '다른 사건'으로 잘못 걸린다. 못 옮기면 '확인 못 함'."""
+    def boom(caption):
+        raise pipeline.StageError("글을 영어로 옮기지 못했어요.")
+    context = FakeStage("pass", english=boom)
+    events = run(FakeStage("pass"), FakeStage("pass"), context)
+    assert stages(events)[3]["status"] == "error" and context.calls == 0
+    assert stages(events)[3]["error"] == "글을 영어로 옮기지 못했어요."
+    assert final(events)["verdict"] == "UNKNOWN"
+
+
+def test_translation_does_not_matter_when_context_is_skipped():
+    def boom(caption):
+        raise RuntimeError("번역 실패")
+    events = run(FakeStage("flag"), FakeStage("pass"), FakeStage("pass", english=boom))
+    assert final(events)["verdict"] == "FALSE" and stages(events)[3]["status"] == "skip"
+
+
+class Translator:
+    def __init__(self, answer="Nadal won."):
+        self.answer, self.asked = answer, []
+
+    def to_english(self, caption):
+        self.asked.append(caption)
+        return self.answer
+
+
+def test_clip_stage_translates_only_non_english_captions():
+    stage = pipeline.ClipContext(threshold=0.236)
+    stage.translator = Translator()
+    assert stage.english_caption("Nadal won.") is None and stage.translator.asked == []
+    assert stage.english_caption("나달이 이겼다.") == "Nadal won."
+
+
+@pytest.mark.parametrize("translator, message", [(None, "API 키"), (Translator(answer=""), "옮기지 못했어요")])
+def test_clip_stage_says_why_it_could_not_translate(translator, message):
+    stage = pipeline.ClipContext(threshold=0.236)
+    stage.translator = translator
+    with pytest.raises(pipeline.StageError, match=message):
+        stage.english_caption("나달이 이겼다.")
+
+
+def test_clip_stage_gets_a_translator_only_with_an_api_key():
+    prof = {**PROFILE, "photo": {"module": "commfor384", "threshold": 0.5},
+            "text": {"module": "claude_web_search", "threshold": 0.5},
+            "context": {"module": "clip_vitl14", "threshold": 0.2}}
+    assert pipeline.build_stages(prof)["context"].translator is None
+    assert pipeline.build_stages(prof, api_key="sk-ant-test")["context"].translator is not None
+
+
+# ---------------------------------------------------------------------------
+# 오류는 화면에 짧은 한국어로 (자세한 내용은 detail에)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("name, text_, expected", [
+    ("AuthenticationError", "401 invalid x-api-key", "API 키가 맞지 않아요."),
+    ("RateLimitError", "429", "요청이 많아요. 잠시 뒤 다시 해 주세요."),
+    ("APITimeoutError", "timed out", "인터넷 연결을 확인해 주세요."),
+    ("InternalServerError", "500", "Claude 서버가 바빠요. 잠시 뒤 다시 해 주세요."),
+    ("BadRequestError", "Your credit balance is too low to access the Anthropic API.", "API 크레딧이 부족해요."),
+])
+def test_api_errors_become_short_korean_messages(name, text_, expected):
+    exc = type(name, (Exception,), {})(text_)
+    assert pipeline.error_message(exc) == expected
+
+
+def test_api_error_subclasses_are_recognised():
+    """APITimeoutError는 APIConnectionError의, OverloadedError(529)는 InternalServerError의 한 종류:
+    라이브러리 버전마다 세부 이름이 달라도 부모 이름으로 알아본다 (requirements: anthropic>=0.40)."""
+    parent = type("APIConnectionError", (Exception,), {})
+    child = type("SomeNewConnectionError", (parent,), {})
+    assert pipeline.error_message(child("x")) == "인터넷 연결을 확인해 주세요."
+
+
+def test_own_and_unknown_errors():
+    assert pipeline.error_message(pipeline.StageError("API 키가 없어요.")) == "API 키가 없어요."
+    long = pipeline.error_message(ValueError("x" * 1000))
+    assert long.startswith("ValueError: ") and len(long) <= 200
+
+
+def test_error_names_match_the_anthropic_library():
+    anthropic = pytest.importorskip("anthropic")
+    for name in pipeline.API_ERRORS:
+        assert hasattr(anthropic, name), name
+
+
+def test_stage_error_event_keeps_the_full_text_for_hover():
+    exc = type("AuthenticationError", (Exception,), {})("401 invalid x-api-key")
+    events = run(FakeStage("pass"), FakeStage("pass", raises=exc), FakeStage("pass"))
+    second = stages(events)[2]
+    assert second["error"] == "API 키가 맞지 않아요." and "invalid x-api-key" in second["error_detail"]
+
+
+def test_slow_translation_gives_a_short_message():
+    pipe = pipeline.Pipeline(PROFILE, stages={"photo": FakeStage("pass"), "text": FakeStage("pass"),
+                                              "context": FakeStage("pass")})
+
+    class SlowJob:
+        def result(self, timeout=None):
+            raise TimeoutError()
+    event = pipe._context(object(), "나달이 이겼다.", SlowJob())
+    assert event["status"] == "error" and event["error"] == "글을 영어로 옮기는 데 너무 오래 걸렸어요."

@@ -41,6 +41,9 @@ STATIC = HERE / "static"
 PROFILES = HERE / "profiles"
 MAX_CAPTION = 3000
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
+MIN_SIDE = 32              # 이보다 작으면 사진에 판별할 내용이 없다
+MAX_RATIO = 20             # 1단계는 짧은 변을 256으로 늘린 뒤 자르는데, 너무 길쭉하면 늘린 사진이 너무 커진다
+MAX_PIXELS = 50_000_000    # 1단계 무늬 찾기가 화소당 약 44바이트를 쓴다 (5,000만 화소 ≈ 2.2GB)
 PACK_HINT = ("예시 묶음이 없어요. 받은 예시 묶음을 data/demo/ 에 풀거나, "
              "python demo/prepare_examples.py 로 만들어 주세요 (demo/README.md 참고).")
 
@@ -60,10 +63,19 @@ def decode_image(data_url: str | None) -> Image.Image:
     try:
         raw = base64.b64decode(payload, validate=False)
         with Image.open(io.BytesIO(raw)) as im:
+            w, h = im.size
+            if w * h > MAX_PIXELS:
+                raise HTTPException(400, f"사진이 너무 커요 ({MAX_PIXELS // 10_000:,}만 화소 이하로 넣어 주세요).")
             im.load()
-            return ImageOps.exif_transpose(im).convert("RGB")
+            image = ImageOps.exif_transpose(im).convert("RGB")
     except (binascii.Error, UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError):
         raise HTTPException(400, "사진을 읽지 못했어요. JPG나 PNG 사진을 넣어 주세요.")
+    short, long = sorted(image.size)
+    if short < MIN_SIDE:
+        raise HTTPException(400, f"사진이 너무 작아요 ({MIN_SIDE}px 이상으로 넣어 주세요).")
+    if long > MAX_RATIO * short:
+        raise HTTPException(400, f"사진이 너무 길쭉해요 (가로세로 {MAX_RATIO}:1 이하로 넣어 주세요).")
+    return image
 
 
 def load_pack(data_dir: Path, profile_id: str) -> tuple[Path, list[dict]]:
