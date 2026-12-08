@@ -24,7 +24,7 @@
     "final_column": "exp5"
   },
   "metrics": {
-    "set": "통일 평가 세트 시험 6,250문항",
+    "set": "통일 평가 세트 테스트 6,250개",
     "accuracy": 85.10,
     "false_precision": 88.25,
     "false_recall": 93.88,

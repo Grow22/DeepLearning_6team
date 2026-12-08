@@ -21,7 +21,7 @@ from pathlib import Path
 
 STAGE_KEYS = ("photo", "text", "context")
 STAGE_NUMBER = {"photo": 1, "text": 2, "context": 3}
-STAGE_TITLES = {"photo": "사진 진위", "text": "글 사실 확인", "context": "사진–글 맥락"}
+STAGE_TITLES = {"photo": "AI 생성 이미지 탐지", "text": "텍스트 사실 검증", "context": "이미지–텍스트 정합성"}
 
 # 화면에 보여 줄 짧은 오류 문구 (Claude API 오류 이름 → 문구). 부모 이름으로도 찾는다
 # (예: APITimeoutError → APIConnectionError, OverloadedError(529) → InternalServerError).
@@ -149,10 +149,10 @@ class ClipContext:
         if not self.text.needs_english(caption):
             return None
         if self.translator is None:
-            raise StageError("API 키가 없어 글을 영어로 옮기지 못했어요.")
+            raise StageError("API 키가 없어 캡션을 영어로 번역하지 못했어요.")
         english = self.translator.to_english(caption)
         if not english:
-            raise StageError("글을 영어로 옮기지 못했어요.")
+            raise StageError("캡션을 영어로 번역하지 못했어요.")
         return english
 
     def run(self, image, caption):
@@ -241,7 +241,7 @@ class Pipeline:
             english = english_job.result(timeout=180)
         except (FutureTimeout, TimeoutError):
             return self._event("context", self._error(
-                "context", StageError("글을 영어로 옮기는 데 너무 오래 걸렸어요.")), started)
+                "context", StageError("캡션 영어 번역이 너무 오래 걸렸어요.")), started)
         except Exception as exc:
             return self._event("context", self._error("context", exc), started)
         if english is None:

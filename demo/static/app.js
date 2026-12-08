@@ -6,24 +6,26 @@ const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, REDUCED ? 0 : ms));
 
 // 화면 문구는 여기 한곳에 모아 둔다 (설명 문장 없이 이름표만)
-const KIND = { TT: "진짜 뉴스", TT_x: "맥락 불일치", TF: "거짓 글", FT: "AI 사진", FF: "둘 다 가짜" };
+const KIND = { TT: "실제 뉴스", TT_x: "맥락 불일치", TF: "거짓 텍스트", FT: "AI 이미지", FF: "둘 다 가짜" };
 const STAGES = ["photo", "text", "context"];
 const KEY_OF = { 1: "photo", 2: "text", 3: "context" };
 const STAGE_WORD = {
-  photo: { pass: "진짜 사진", flag: "AI 사진" },
-  text: { pass: "사실인 글", flag: "거짓 글" },
-  context: { pass: "같은 사건", flag: "다른 사건" },
+  photo: { pass: "실제 이미지", flag: "AI 생성 이미지" },
+  text: { pass: "사실", flag: "거짓" },
+  context: { pass: "일치", flag: "불일치" },
 };
+// 최종 판정에서 어느 단계에 걸렸는지 (단계 이름 없이도 뜻이 통하게)
+const CAUGHT = { photo: "AI 생성 이미지", text: "거짓 텍스트", context: "이미지–텍스트 불일치" };
 const METER = {
-  photo: { ends: ["진짜", "AI"], label: "AI 점수", zone: "right" },
+  photo: { ends: ["실제", "AI"], label: "AI 점수", zone: "right" },
   text: { ends: ["사실", "거짓"], label: "거짓 확률", zone: "right" },
-  context: { ends: ["다른 사건", "같은 사건"], label: "유사도", zone: "left" },
+  context: { ends: ["불일치", "일치"], label: "코사인 유사도", zone: "left" },
 };
 const JOIN = {
-  idle: "1·2단계 통과 시 3단계",
-  go: "통과 → 3단계",
-  stop: "걸림 → 3단계 생략",
-  hold: "확인 못 함 → 3단계 생략",
+  idle: "1·2단계 통과 시 3단계 진행",
+  go: "통과 → 3단계 진행",
+  stop: "탐지 → 3단계 생략",
+  hold: "확인 불가 → 3단계 생략",
 };
 const RUN_TAG = { evaluation: "평가 기록", live: "실시간 기록", now: "실시간" };
 const METRICS = [
@@ -56,35 +58,36 @@ async function init() {
     renderCompare();
     pollModels();
   } catch (err) {
-    $("#model-name").textContent = "서버 연결 안 됨";
+    setStatus("error", "서버 연결 안 됨");
   }
 }
 
 function renderHeader() {
   const p = state.config.profile;
-  $("#model-name").textContent = p.name;
-  $("#model-chip").title = p.summary || "";
   for (const key of STAGES) $(`#stage-${key} [data-field="model"]`).textContent = p[key].model;
+}
+
+// 상단 오른쪽 상태 표시: 정상(ready)이면 숨기고, 준비 중·문제가 있을 때만 보인다 (발표자용)
+function setStatus(kind, text, title = "") {
+  const el = $("#model-status");
+  el.dataset.state = kind;
+  el.textContent = text;
+  if (title) el.title = title; else el.removeAttribute("title");
+  $("#model-chip").hidden = kind === "ready";
 }
 
 async function pollModels() {
   const live = state.config.live;
-  const el = $("#model-status");
-  el.removeAttribute("title");
   if (live.models_error) {
-    el.dataset.state = "error";
-    el.textContent = "모델 오류";
-    el.title = live.models_error;
+    setStatus("error", "모델 오류", live.models_error);
     return;
   }
   if (live.models_ready) {
-    el.dataset.state = live.api_key ? "ready" : "nokey";
-    el.textContent = live.api_key ? "실시간 분석 가능" : "API 키 없음";
-    if (!live.api_key) el.title = "2단계 글 사실 확인에 Claude API 키가 필요해요";
+    if (live.api_key) setStatus("ready", "실시간 분석 가능");
+    else setStatus("nokey", "API 키 없음", "2단계 텍스트 사실 검증에 Claude API 키가 필요해요");
     return;
   }
-  el.dataset.state = "loading";
-  el.textContent = "모델 준비 중";
+  setStatus("loading", "모델 준비 중");
   await new Promise((r) => setTimeout(r, 3000));
   try {
     state.config.live = (await (await fetch("/api/config")).json()).live;
@@ -213,7 +216,9 @@ function resetFlow() {
   for (const key of STAGES) {
     const el = $(`#stage-${key}`);
     el.dataset.status = "idle";
-    $('[data-field="verdict"]', el).textContent = "대기 중";
+    const verdict = $('[data-field="verdict"]', el);
+    verdict.textContent = "대기 중";
+    verdict.removeAttribute("title");
     renderMeterIdle($('[data-field="meter"]', el), key);
     $('[data-field="extra"]', el).innerHTML = "";
   }
@@ -284,7 +289,7 @@ function renderMeter(el, key, score, thr) {
   el.classList.remove("idle");
   el.innerHTML = meterFrame(key, `${zone}<span class="meter-tick" style="left:${m.thr * 100}%"></span>
       <span class="meter-dot"></span>`) +
-    `<div class="meter-nums"><span>${METER[key].label} <b>${m.value}</b></span><span>기준 ${m.rule}</span></div>`;
+    `<div class="meter-nums"><span>${METER[key].label} <b>${m.value}</b></span><span>임계값 ${m.rule}</span></div>`;
   const dot = $(".meter-dot", el);
   requestAnimationFrame(() => requestAnimationFrame(() => { dot.style.left = `${m.pos * 100}%`; }));
 }
@@ -314,27 +319,22 @@ function renderStage(key, e) {
   } else {
     renderMeterIdle(meter, key);
     if (e.status === "skip") {
-      verdict.textContent = "건너뜀";
+      verdict.textContent = "생략";
     } else if (e.status === "error") {
-      verdict.innerHTML = '<span class="icon" aria-hidden="true">?</span>확인 못 함';
+      verdict.innerHTML = '<span class="icon" aria-hidden="true">?</span>확인 불가';
       extra.innerHTML = `<p class="error-text clamp2">${esc(e.error || "알 수 없는 오류")}</p>`;
       $(".error-text", extra).title = e.error_detail || e.error || "";
     }
   }
 
   const d = e.detail || {};
-  if (key === "photo" && shown && d.crop) {
-    state.cropBox = d.box || null;
-    const where = d.box && d.box.mode === "texture" ? "세부가 가장 많은 256×256" : "가운데 256×256";
-    extra.innerHTML = `<div class="crop-row"><img alt="1단계 모델에 들어간 256×256 부분" src="${esc(d.crop)}">
-      <span>${where}</span></div>`;
-  }
+  // 1단계 입력 패치는 사진 위 노란 상자(입력 패치)로만 보여 준다 (짧은 시연에서 같은 정보를 두 번 보이지 않게)
+  if (key === "photo" && shown && d.crop) state.cropBox = d.box || null;
   if (key === "text" && shown) {
-    if (d.searches) verdict.insertAdjacentHTML("beforeend", `<span class="chip">웹 검색 ${Number(d.searches)}번</span>`);
     const reason = d.reason
       ? `<p class="reason clamp2" title="${esc(d.reason)}"${d.reason_ko ? "" : ' lang="en"'}>${esc(d.reason_ko || d.reason)}</p>`
       : "";
-    const sources = (d.sources || []).slice(0, 2).map((s) => {
+    const sources = (d.sources || []).slice(0, 1).map((s) => {
       const dom = domainOf(s.url), title = (s.title || "").trim();
       const text = title && title !== dom
         ? `<span class="t">${esc(title)}</span><span class="d">${esc(dom)}</span>`
@@ -343,9 +343,9 @@ function renderStage(key, e) {
     }).join("");
     extra.innerHTML = reason + (sources ? `<ul class="sources" aria-label="찾은 근거">${sources}</ul>` : "");
   }
-  if (key === "context" && shown && d.caption_en) {
-    extra.innerHTML = `<span class="chip" title="${esc(d.caption_en)}">영어로 옮겨 비교</span>`;
-  }
+  // 한국어 글은 영어로 옮겨 비교한다: 옮긴 글은 판정에 마우스를 올리면 보인다
+  if (key === "context" && shown && d.caption_en) verdict.title = `영어 번역 후 비교: ${d.caption_en}`;
+  else if (key === "context") verdict.removeAttribute("title");
 
   if (key === "text") {
     const cap = $("#caption");
@@ -375,8 +375,8 @@ function renderFinal(e, ctx) {
   const word = { TRUE: "TRUE", FALSE: "FALSE", UNKNOWN: "보류" }[e.verdict] || e.verdict;
   $("#verdict-word").textContent = word;
   if (e.verdict === "TRUE") setWhy([{ text: "세 단계 모두 통과" }]);
-  else if (e.verdict === "FALSE") setWhy(e.caught_by.map((n) => ({ n, text: STAGE_WORD[KEY_OF[n]].flag })));
-  else setWhy((e.unchecked || []).map((n) => ({ n, text: "확인 못 함" })));
+  else if (e.verdict === "FALSE") setWhy(e.caught_by.map((n) => ({ n, text: CAUGHT[KEY_OF[n]] })));
+  else setWhy((e.unchecked || []).map((n) => ({ n, text: "확인 불가" })));
 
   const versus = $("#versus");
   if (!ctx.example) { versus.hidden = true; return; }
@@ -618,7 +618,7 @@ function renderCompare() {
   const p = state.config.profile, b = state.config.baseline;
   const baseName = b.name === "Baseline" ? "Baseline (Qwen3-VL-2B)" : b.name;
   const oursName = `제안 모델 (${p.name})`;
-  $("#compare-sub").textContent = `${p.metrics.set || "통일 평가 세트"} (가짜 80%)`;
+  $("#compare-sub").textContent = `${p.metrics.set || "통일 평가 세트"} (FALSE 80%)`;
   $("#legend").innerHTML = `<li><span class="sw base"></span>${esc(baseName)}</li>` +
     `<li><span class="sw ours"></span>${esc(oursName)}</li>`;
 
@@ -702,7 +702,7 @@ function resultsTable(cols, ref, base, ours, names) {
   }).join("");
   const head = `<thead><tr><th>모델</th>${cols.map((c) => `<th>${c.head}</th>`).join("")}</tr></thead>`;
   const rows = [
-    ref ? `<tr class="ref"><td>전부 FALSE (참고)</td>${cells(ref, null)}</tr>` : "",
+    ref ? `<tr class="ref"><td>항상 FALSE (참고)</td>${cells(ref, null)}</tr>` : "",
     `<tr><td>${esc(names.base)}</td>${cells(base, "base")}</tr>`,
     `<tr class="ours"><td>${esc(names.ours)}</td>${cells(ours, "ours")}</tr>`,
     `<tr class="delta"><td>차이 (Δ)</td>${cols.map((c) => `<td>${signed(ours[c.key] - base[c.key])}</td>`).join("")}</tr>`,

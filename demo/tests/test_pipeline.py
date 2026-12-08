@@ -236,13 +236,13 @@ def test_english_caption_goes_to_clip_as_it_is():
 
 
 def test_failed_translation_leaves_context_unchecked_not_mismatched():
-    """한국어 그대로 CLIP에 넣으면 유사도가 낮게 나와 '다른 사건'으로 잘못 걸린다. 못 옮기면 '확인 못 함'."""
+    """한국어 그대로 CLIP에 넣으면 유사도가 낮게 나와 '불일치'로 잘못 걸린다. 번역하지 못하면 '확인 불가'."""
     def boom(caption):
-        raise pipeline.StageError("글을 영어로 옮기지 못했어요.")
+        raise pipeline.StageError("캡션을 영어로 번역하지 못했어요.")
     context = FakeStage("pass", english=boom)
     events = run(FakeStage("pass"), FakeStage("pass"), context)
     assert stages(events)[3]["status"] == "error" and context.calls == 0
-    assert stages(events)[3]["error"] == "글을 영어로 옮기지 못했어요."
+    assert stages(events)[3]["error"] == "캡션을 영어로 번역하지 못했어요."
     assert final(events)["verdict"] == "UNKNOWN"
 
 
@@ -269,7 +269,7 @@ def test_clip_stage_translates_only_non_english_captions():
     assert stage.english_caption("나달이 이겼다.") == "Nadal won."
 
 
-@pytest.mark.parametrize("translator, message", [(None, "API 키"), (Translator(answer=""), "옮기지 못했어요")])
+@pytest.mark.parametrize("translator, message", [(None, "API 키"), (Translator(answer=""), "번역하지 못했어요")])
 def test_clip_stage_says_why_it_could_not_translate(translator, message):
     stage = pipeline.ClipContext(threshold=0.236)
     stage.translator = translator
@@ -335,4 +335,4 @@ def test_slow_translation_gives_a_short_message():
         def result(self, timeout=None):
             raise TimeoutError()
     event = pipe._context(object(), "나달이 이겼다.", SlowJob())
-    assert event["status"] == "error" and event["error"] == "글을 영어로 옮기는 데 너무 오래 걸렸어요."
+    assert event["status"] == "error" and event["error"] == "캡션 영어 번역이 너무 오래 걸렸어요."

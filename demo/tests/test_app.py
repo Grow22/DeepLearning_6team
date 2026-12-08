@@ -108,7 +108,7 @@ def test_analyze_can_rerun_an_example_live(client):
 
 
 @pytest.mark.parametrize("body, message", [
-    ({"image": png_data_url(), "caption": "   "}, "글"),
+    ({"image": png_data_url(), "caption": "   "}, "캡션"),
     ({"image": "data:image/png;base64,not-an-image", "caption": "x"}, "사진"),
     ({"caption": "x"}, "사진"),
     ({"example_id": "nope"}, "예시"),

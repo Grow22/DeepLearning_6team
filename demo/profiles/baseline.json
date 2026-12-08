@@ -5,7 +5,7 @@
   "owner": "남규민",
   "source": "reports/qwen3-vl-fp16-baseline (qwen-mirage-experiment 브랜치)",
   "metrics": {
-    "set": "통일 평가 세트 시험 6,250문항",
+    "set": "통일 평가 세트 테스트 6,250개",
     "accuracy": 79.60,
     "false_precision": 81.32,
     "false_recall": 96.72,

@@ -19,7 +19,7 @@
     "threshold_from": "통일 validation TT·TT_x 2,344문항, 정확도 최대"
   },
   "metrics": {
-    "set": "통일 평가 세트 시험 6,250문항",
+    "set": "통일 평가 세트 테스트 6,250개",
     "accuracy": 84.38,
     "false_precision": 87.36,
     "false_recall": 94.10,

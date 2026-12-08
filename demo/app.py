@@ -154,9 +154,9 @@ def create_app(profile: str = "exp5", data_dir: Path | None = None, pipeline=Non
         else:
             caption = " ".join((req.caption or "").split())
             if not caption:
-                raise HTTPException(400, "사진에 붙은 글을 넣어 주세요.")
+                raise HTTPException(400, "캡션을 넣어 주세요.")
             if len(caption) > MAX_CAPTION:
-                raise HTTPException(400, f"글이 너무 길어요 ({MAX_CAPTION}자 이하로 넣어 주세요).")
+                raise HTTPException(400, f"캡션이 너무 길어요 ({MAX_CAPTION}자 이하로 넣어 주세요).")
             image = decode_image(req.image)
 
         def stream():
@@ -194,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     url = f"http://{args.host}:{args.port}"
     print(f"시연 화면: {url}  (끝내려면 Ctrl+C)", flush=True)
     if not key:
-        print("참고: API 키가 없어 2단계(글 사실 확인)는 '확인 못 함'으로 나와요. 예시는 그대로 볼 수 있어요.", flush=True)
+        print("참고: API 키가 없어 2단계(텍스트 사실 검증)는 '확인 불가'로 나와요. 예시는 그대로 볼 수 있어요.", flush=True)
     if not args.no_browser:
         threading.Timer(1.5, webbrowser.open, args=(url,)).start()
     uvicorn.run(application, host=args.host, port=args.port, log_level="warning")
