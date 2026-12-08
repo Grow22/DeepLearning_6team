@@ -16,6 +16,32 @@
 - 사진·캡션은 라이선스 때문에 깃에 올리지 않고 따로 전해요. 사진을 이미 받았어도 zip 안에 캡션과 같은 폴더로 들어 있어서 그걸 쓰면 끌어다 놓기가 편해요.
 - `key.txt`는 깃에 올리거나 다른 사람에게 보내지 마세요. 시연이 끝나면 성준이 이 키를 지워요.
 
+## 한 번에 하기 (터미널에 붙여 넣거나, AI에게 이 파일을 주고 맡겨도 돼요)
+
+전제: `demo_materials.zip`과 `key.txt`가 **다운로드 폴더**에 있고, Python 3.10 이상이 깔려 있어요 (아래 1-1).
+
+```bash
+cd ~/Desktop
+git clone https://github.com/Grow22/DeepLearning_6team.git   # 이미 받아 뒀으면 이 줄 대신: cd ~/Desktop/DeepLearning_6team && git pull
+cd ~/Desktop/DeepLearning_6team
+ditto -x -k ~/Downloads/demo_materials.zip .                  # zip을 저장소 폴더 안에 푼다 → data/ 폴더가 생김
+bash demo/run_demo_mac.sh ~/Downloads/key.txt                 # 켜기 (처음엔 설치·모델 받기로 오래 걸림)
+```
+
+zip을 풀고 난 뒤 폴더 모양이 이렇게 되면 맞아요.
+
+```
+~/Desktop/DeepLearning_6team/
+├─ data/                ← zip에서 나온 폴더 (깃에 올라가지 않음)
+│  ├─ demo/exp5/        ← 예시 6개 (examples.json, images/)
+│  └─ 시연용/            ← 시연용 사진 3장 + 캡션 3개 (직접 넣기에 끌어다 놓을 파일)
+├─ demo/                ← 시연 프로그램 (run_demo_mac.sh)
+└─ presentation/        ← 이 가이드
+```
+
+AI에게 맡길 때는 **`key.txt` 내용을 대화창에 붙여 넣거나, 파일을 저장소 안으로 옮기지 말라고** 같이 말해 주세요.
+키 파일은 다운로드 폴더에 둔 채로 경로만 넘기면 돼요.
+
 ## 1. 오늘 밤: 설치하고 한 번 켜 보기 (집 인터넷에서, 20~30분)
 
 터미널(응용 프로그램 → 유틸리티 → 터미널)에서 차례로 해요.
