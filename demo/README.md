@@ -1,12 +1,8 @@
 # 시연용 뉴스 진위 판별기
 
-사진과 캡션(사진 설명 글)을 넣으면 팀 실험 계획의 공통 아키텍처대로 판정해요.
-
-```
-1단계 AI 생성 이미지 탐지 ┐
-                         ├─ 둘 다 통과하면 → 3단계 이미지–텍스트 정합성 → 최종 TRUE / FALSE
-2단계 텍스트 사실 검증    ┘   (하나라도 걸리면 FALSE)
-```
+사진과 캡션(사진 설명 글)을 넣으면 팀의 3단계 파이프라인으로 판정해요.
+1단계(AI 생성 이미지 탐지)와 2단계(텍스트 사실 검증)를 동시에 돌리고, 둘 다 통과한 뉴스만 3단계(이미지–텍스트 정합성)로 보내요.
+하나라도 걸리면 최종 FALSE예요.
 
 화면 하나에 뉴스, 단계별 판정(점수와 임계값), 최종 판정, 정답, Baseline(Qwen) 답이 함께 나와요.
 짧은 시연에서 한눈에 보이도록 같은 정보는 한 번만 보여요 (입력 패치는 사진 위 노란 상자, 근거 링크는 1개).
@@ -51,7 +47,7 @@ Windows에서는 `demo\run_demo.bat C:\경로\key.txt`, 맥에서는 `bash demo/
 
 ## 시연 순서 (예시 6개, 왼쪽 위 사진 줄)
 
-| 순서 | 예시 | 보여 줄 것 |
+| # | 예시 | 보여 줄 것 |
 |---|---|---|
 | 1 | 실제 뉴스 (NYT, 갈리아노 전 디올 디자이너 재판 출석) | 세 단계 모두 통과 → TRUE. **Baseline은 FALSE로 틀림** |
 | 2 | 맥락 불일치 (같은 갈리아노 사진 + 카터 전 대통령 평양 도착 글) | 사진도 진짜, 글도 사실인데 **3단계가 불일치로 잡음** |
@@ -113,8 +109,11 @@ python demo/prepare_examples.py --profile exp5 \
   --commfor results/장성준/commfor384_texture_scores.csv \
   --factcheck data/factcheck/claude-haiku-5-5-test.jsonl \
   --baseline reports/qwen3-vl-fp16-baseline/predictions.csv \
-  --translate        # 화면용 한국어 (API 키 필요, 1센트 안팎). 다른 묶음에 있으면 --korean-from 그_묶음/examples.json
+  --translate
 ```
+
+`--translate`는 화면에 보여 줄 한국어(캡션·이유 번역)를 만들어요 (API 키 필요, 1센트 안팎).
+다른 묶음에 이미 번역이 있으면 대신 `--korean-from 그_묶음/examples.json`으로 가져와요.
 
 평가 결과 파일은 `univfd-claude-experiment`·`qwen-mirage-experiment` 브랜치와 로컬 `data/`에 있어요.
 

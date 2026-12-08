@@ -22,11 +22,14 @@
 
 ```bash
 cd ~/Desktop
-git clone https://github.com/Grow22/DeepLearning_6team.git   # 이미 받아 뒀으면 이 줄 대신: cd ~/Desktop/DeepLearning_6team && git pull
-cd ~/Desktop/DeepLearning_6team
-ditto -x -k ~/Downloads/demo_materials.zip .                  # zip을 저장소 폴더 안에 푼다 → data/ 폴더가 생김
-bash demo/run_demo_mac.sh ~/Downloads/key.txt                 # 켜기 (처음엔 설치·모델 받기로 오래 걸림)
+[ -d DeepLearning_6team ] || git clone https://github.com/Grow22/DeepLearning_6team.git
+cd DeepLearning_6team && git pull
+ditto -x -k ~/Downloads/demo_materials.zip .
+bash demo/run_demo_mac.sh ~/Downloads/key.txt
 ```
+
+차례대로 저장소 받기(이미 있으면 최신으로 맞추기) → zip을 저장소 폴더 안에 풀기(`data/` 폴더가 생김) → 켜기예요.
+처음 켤 때는 패키지 설치·모델 받기로 오래 걸려요.
 
 zip을 풀고 난 뒤 폴더 모양이 이렇게 되면 맞아요.
 
@@ -134,7 +137,7 @@ AI에게 맡길 때는 **`key.txt` 내용을 대화창에 붙여 넣거나, 파�
 | 화면이 위아래로 쌓여 보임 | `Cmd+-`를 한두 번 눌러요. |
 | 화면이 멈추거나 이상함 | 터미널에서 `Ctrl+C` → 다시 켜기 → 크롬에서 `Cmd+Shift+R`. |
 | 켤 때 "address already in use" | 이미 다른 터미널 창에서 켜져 있어요. 그 창을 쓰거나, 그 창에서 `Ctrl+C` 후 다시 켜요. |
-| "API 키 파일을 찾지 못했어요" | 키 파일 위치를 확인하고 그 경로로 다시 켜요 (예: `~/Desktop/key.txt`). |
+| "API 키 파일을 찾지 못했어요" | 키 파일 위치를 확인하고 그 경로로 다시 켜요 (예: `~/Downloads/key.txt`). |
 
 ## 지켜 주세요
 

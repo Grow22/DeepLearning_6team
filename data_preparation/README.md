@@ -18,16 +18,17 @@ python data_preparation/prepare_all.py
 
 ## 받으면 생기는 것
 
-결과는 저장소 맨 위 `data/` 폴더에 생겨요. 각자 컴퓨터에만 있고 깃에는 올라가지 않아요.
+결과는 저장소 맨 위 `data/` 폴더에 생겨요 (아래 위치는 모두 `data/` 기준). 각자 컴퓨터에만 있고 깃에는 올라가지 않아요.
+데이터 이름을 누르면 자세한 구성이 나와요.
 
-| 데이터 | 위치 | 내용 | 자세히 |
-|---|---|---|---|
-| 글-사진 짝 | `data/mismatch/` | 진짜 사진 + 맞는 글/안 맞는 글 (easy·hard 세트당 14,152쌍) | [mismatch_pairs/README.md](mismatch_pairs/README.md) |
-| AI 사진 | `data/ai_photos/` | 진짜·AI 사진 15,000장과 정답 | [ai_photos/README.md](ai_photos/README.md) |
-| 통합 시험 | `data/ai_photos/combined_test.csv` | 진짜/AI 사진 × 맞는/안 맞는 글 2,500문항 | [ai_photos/README.md](ai_photos/README.md) |
-| 교차 시험 | `data/ai_photos/cross_test.csv` | 같은 사건의 진짜/AI 사진 × 사실/거짓 글 5,000문항 | [ai_photos/README.md](ai_photos/README.md) |
-| **통일 평가** | `data/ai_photos/unified_test.csv`, `unified_val.csv` | 팀 공통 평가용. 사진 진짜·글 사실·맥락 일치를 한 번에 보는 5종류 (시험 6,250 · 검증 5,860문항) | [ai_photos/README.md](ai_photos/README.md#통일-평가-세트) |
-| 카드 (실험용) | `data/cards/` | 통합·교차 시험 문항을 카드뉴스 이미지로 만든 것 6,250장 (따로 실행) | [cards/README.md](cards/README.md) |
+| 데이터 · 위치 | 내용 |
+|---|---|
+| [글-사진 짝](mismatch_pairs/README.md)<br>`mismatch/` | 진짜 사진 + 맞는 글/안 맞는 글 (easy·hard 세트당 14,152쌍) |
+| [AI 사진](ai_photos/README.md)<br>`ai_photos/` | 진짜·AI 사진 15,000장과 정답 |
+| [통합 시험](ai_photos/README.md#통합-시험-세트)<br>`ai_photos/combined_test.csv` | 진짜/AI 사진 × 맞는/안 맞는 글 2,500문항 |
+| [교차 시험](ai_photos/README.md#교차-시험-세트)<br>`ai_photos/cross_test.csv` | 같은 사건의 진짜/AI 사진 × 사실/거짓 글 5,000문항 |
+| **[통일 평가](ai_photos/README.md#통일-평가-세트)**<br>`ai_photos/unified_test.csv`<br>`ai_photos/unified_val.csv` | 팀 공통 평가용. 사진 진짜·글 사실·맥락 일치를 한 번에 보는 5종류 (시험 6,250 · 검증 5,860문항) |
+| [카드 (실험용)](cards/README.md)<br>`cards/` | 통합·교차 시험 문항을 카드뉴스 이미지로 만든 것 6,250장 (따로 실행) |
 
 ## 결과 올리기
 
