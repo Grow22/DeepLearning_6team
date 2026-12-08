@@ -23,7 +23,8 @@ Exp 4(중앙 패치)는 `--profile exp4`로 켤 수 있어요. 다른 모델은 
    ```bash
    pip install -r demo/requirements.txt
    ```
-3. **예시 묶음** 넣기: 받은 `demo_examples_exp5.zip`을 풀어 `data/demo/exp5/` 아래에 `examples.json`과 `images/`가 오게 해요.
+3. **예시 묶음** 넣기: 받은 `demo_materials.zip`을 저장소 폴더에서 풀어 `data/demo/exp5/` 아래에 `examples.json`과 `images/`가 오게 해요
+   (시연용 사진·캡션은 `data/시연용/`에 함께 풀려요).
    사진·글은 라이선스 표시가 없어 깃에 올리지 않고 따로 전해요. 직접 만들려면 [예시 묶음 만들기](#예시-묶음-만들기)를 보세요.
 4. **시연 전날 미리 한 번 켜 보기**: 처음 켤 때 모델(약 1.8GB: CLIP 1.7GB, CommFor 84MB)을 받아요.
    한 번 받으면 다음부터는 인터넷 없이도 모델이 바로 떠요.
@@ -35,7 +36,8 @@ python demo/app.py --key-file C:\경로\key.txt      # API 키가 든 텍스트 
 python demo/app.py                                 # 또는 환경변수 ANTHROPIC_API_KEY
 ```
 
-Windows에서는 `demo\run_demo.bat C:\경로\key.txt`를 실행해도 돼요. 저장소 안에 전용 Python 환경(`.venv`)을 만들어
+Windows에서는 `demo\run_demo.bat C:\경로\key.txt`, 맥에서는 `bash demo/run_demo_mac.sh ~/경로/key.txt`를 실행해도 돼요
+(발표용 맥북 준비·시연 순서는 [presentation/README.md](../presentation/README.md)). 저장소 안에 전용 Python 환경(`.venv`)을 만들어
 패키지를 거기에만 설치하니, 평소 쓰는 Python은 바뀌지 않아요.
 브라우저가 자동으로 열려요 (http://127.0.0.1:8765). 끄려면 터미널에서 Ctrl+C.
 
